@@ -146,7 +146,14 @@ void main() {
   }
 #endif
   if (uBump > 0.0) {
-    vec2 dH = vec2(dFdx(h), dFdy(h)) * uBump * uRadiusWorld * 0.012;
+    // carte agrandie au-delà de sa résolution (un texel sur plusieurs pixels) : le relief tiré de la luminance
+    // ferait de chaque texel une facette ; il s'estompe
+    float mag = 1.0;
+    if (uHasMap > 0.5) {
+      vec2 tpp = fwidth(uv) * vec2(textureSize(uMap, 0));
+      mag = smoothstep(0.12, 0.7, max(tpp.x, tpp.y));
+    }
+    vec2 dH = vec2(dFdx(h), dFdy(h)) * uBump * uRadiusWorld * 0.012 * mag;
     N = perturbNormalArb(vWorldPos, N, dH);
   }
 

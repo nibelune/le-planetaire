@@ -335,7 +335,6 @@ export class BodyView {
       this.material.needsUpdate = true
     }
     this.material.uniforms.uAlpha.value = fading ? a : 1
-    if (this.atmosphere) this.atmosphere.material.uniforms.uIntensity.value = this.def.atmosphere!.intensity * a
   }
 
   /** Met à jour les uniforms pour l'image courante. `radius` : rayon moyen affiché (u). */
@@ -343,6 +342,13 @@ export class BodyView {
     const u = this.material.uniforms
     // relief seulement quand le disque est assez grand à l'écran
     u.uBump.value = this.bumpBase * Math.min(1, Math.max(0, (screenRadius - 6) / 30))
+    const atmo = this.def.atmosphere
+    if (this.atmosphere && atmo) {
+      // liseré résolu sur des dizaines de pixels (vue rapprochée) : éclat atténué
+      const px = screenRadius * atmo.thickness
+      const resolved = Math.min(1, Math.max(0, (px - 4) / 26))
+      this.atmosphere.material.uniforms.uIntensity.value = atmo.intensity * this.opacity * (1 - (atmo.closeDim ?? 0) * resolved * resolved * (3 - 2 * resolved))
+    }
     u.uSunPos.value.copy(shading.sunPos)
     u.uSunAngR.value = shading.sunAngR
     u.uLight.value = shading.light

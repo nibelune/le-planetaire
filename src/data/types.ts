@@ -63,6 +63,11 @@ export interface AtmosphereDef {
   thickness: number
   /** intensité globale */
   intensity: number
+  /**
+   * atténuation (0 à 1) du liseré une fois résolu à l'écran (vue rapprochée) : son éclat, exagéré pour rester
+   * visible de loin, saturerait en une bande blanche au-dessus de l'horizon
+   */
+  closeDim?: number
   /** teinte de brume ajoutée au disque (Titan, Vénus) */
   haze?: [number, number, number]
   hazeStrength?: number

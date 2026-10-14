@@ -129,7 +129,7 @@ export const PLANETS: BodyDef[] = [
     ephem: { type: 'ae-planet', body: 'Mars' },
     rotation: { type: 'ae', body: 'Mars' },
     surface: { model: 'rock', map: 'mars', bump: 1.0 },
-    atmosphere: { rayleigh: [0.95, 0.62, 0.42], mie: 0.25, mieG: 0.65, thickness: 0.018, intensity: 0.75 },
+    atmosphere: { rayleigh: [0.95, 0.62, 0.42], mie: 0.25, mieG: 0.65, thickness: 0.018, intensity: 0.75, closeDim: 0.65 },
     info: {
       massKg: 6.4171e23, gravity: 3.71, escapeKmS: 5.03, rotationH: 24.6229, orbitalPeriodD: 686.98, semiMajorKm: 227.956e6,
       eccentricity: 0.0934, inclinationDeg: 1.85, axialTiltDeg: 25.19, tempK: 210, tempRangeK: [130, 308], density: 3.934,

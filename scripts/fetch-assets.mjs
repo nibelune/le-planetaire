@@ -100,6 +100,9 @@ const MANIFEST = {
   makemake: { lo: [[SSS + '2k_makemake_fictional.jpg', 'sssArt']], hi: [[SSS + '4k_makemake_fictional.jpg', 'sssArt']] },
 }
 
+/** cartes conservées en 8k : le ciel, la Terre, Mars (vues rapprochées des engins posés) */
+const HI_8K = new Set(['milkyway', 'earth', 'earth_night', 'mars'])
+
 async function download(url, { anyType = false } = {}) {
   const name = url.replace(/^https?:\/\//, '').replace(/[^\w.-]/g, '_')
   const file = path.join(CACHE, name)
@@ -174,7 +177,7 @@ for (const [id, spec] of Object.entries(MANIFEST)) {
     entry.lo = `textures/${id}.${ext}`
     entry.credits.push(CREDIT[loSrc.credit])
     if (hiSrc && imageWidth(hiSrc.file) > 2048) {
-      if (REFRESH || !fs.existsSync(hiPath)) convert(hiSrc.file, hiPath, id === 'milkyway' || id === 'earth' || id === 'earth_night' ? 8192 : 4096)
+      if (REFRESH || !fs.existsSync(hiPath)) convert(hiSrc.file, hiPath, HI_8K.has(id) ? 8192 : 4096)
       entry.hi = `textures/hi/${id}.${ext}`
       entry.credits.push(CREDIT[hiSrc.credit])
     }
