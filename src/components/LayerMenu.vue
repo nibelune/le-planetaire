@@ -185,12 +185,12 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 3px 8px 3px 7px;
+  gap: 4px;
+  padding: 2px 7px 2px 6px;
   border-radius: 999px;
   border: 1px solid var(--hairline-strong);
   background: rgba(255, 255, 255, 0.04);
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--text-1);
   transition: opacity 0.25s, background 0.25s, border-color 0.25s;
 }
@@ -230,13 +230,13 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
   cursor: default;
 }
 .chip b {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   box-shadow: 0 0 6px currentColor;
 }
 .chip .n {
-  font-size: 10px;
+  font-size: 9px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
