@@ -1,0 +1,40 @@
+import type { BodyNode } from '../BodyNode'
+import type { LayerWeights } from '../layers'
+import { smoothstep } from '../ScaleModel'
+
+/**
+ * Visibilité (0 → 1) de chaque corps : calques en fondu, lunes et satellites noyés dans le disque grossi
+ * de leur planète, petites lunes limitées au système actif. Le corps suivi ou sélectionné reste toujours visible.
+ */
+export function computeVisibility(
+  nodes: BodyNode[],
+  layers: LayerWeights,
+  ids: { focusId: string; selectedId: string | null },
+  activeSystem: string | null,
+): void {
+  for (const n of nodes) {
+    const d = n.def
+    let f = n.valid ? 1 : 0
+    if ((d.kind === 'moon' || d.kind === 'satellite') && n.parent) {
+      const p = n.parent
+      const sep = n.display.distanceTo(p.display) * p.pxPerUnit
+      const parentPx = p.displayRadius * p.pxPerUnit
+      const minSep = d.major || d.kind === 'satellite' ? 7 : 14
+      // planète grossie (vue lointaine) : les lunes noyées dans son disque sont masquées ;
+      // à taille vraie, une lune en transit devant la planète reste visible
+      const boosted = p.displayRadius > p.baseRadius * 1.05
+      f *= boosted ? smoothstep(parentPx * 1.15 + minSep * 0.5, parentPx * 1.15 + minSep, sep) : smoothstep(minSep * 0.5, minSep, sep + (n.depth < p.depth ? parentPx : 0))
+      f *= d.kind === 'satellite' ? layers.satellites : layers.moons
+      if (d.kind === 'moon' && !d.major) f *= activeSystem === d.parent ? layers.minorMoons : 0
+      if (p.def.kind === 'dwarf') f *= layers.dwarfs
+    } else if (d.kind === 'dwarf' || d.kind === 'kbo' || d.kind === 'asteroid') {
+      f *= layers.dwarfs
+    } else if (d.kind === 'comet') {
+      f *= layers.comets
+    } else if (d.kind === 'spacecraft') {
+      f *= layers.spacecraft
+    }
+    if (n.id === ids.focusId || n.id === ids.selectedId) f = Math.max(f, n.valid ? 1 : 0)
+    n.fade = f
+  }
+}

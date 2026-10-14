@@ -1,0 +1,134 @@
+import {
+  BackSide,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Matrix4,
+  Mesh,
+  Points,
+  ShaderMaterial,
+  SphereGeometry,
+  Vector3,
+} from 'three'
+import { DEG } from '../astro/constants'
+import { eqjToScene, raDecToEqj } from '../astro/frames'
+import type { TextureStore } from '../engine/textures'
+import { MILKYWAY_FRAG, MILKYWAY_VERT, STARS_FRAG, STARS_VERT } from '../shaders/sky'
+import { fetchOk } from '../data/load'
+
+/** Description d'un panorama du ciel (écrite par scripts/fetch-assets.mjs dans le manifeste). */
+interface SkyMeta {
+  frame: 'galactic'
+  /** carte retournée de 180° : longitude croissante vers la droite, sud en haut */
+  southUp: boolean
+  /** luminosité de référence */
+  gain: number
+  /** correction d'une dominante bleue (0 à 1) */
+  warm: number
+}
+
+/** Ancienne carte Solar System Scope (très sombre, retournée) si le manifeste ne précise rien. */
+const DEFAULT_SKY: SkyMeta = { frame: 'galactic', southUp: true, gain: 2.5, warm: 1 }
+
+export interface StarName {
+  index: number
+  name: string
+  dir: Vector3
+  mag: number
+}
+
+/** Fond de ciel : panorama de la Voie lactée + étoiles du Yale Bright Star Catalog. */
+export class Starfield {
+  readonly group = new Group()
+  milkyway?: Mesh<SphereGeometry, ShaderMaterial>
+  stars?: Points<BufferGeometry, ShaderMaterial>
+  names: StarName[] = []
+  private sky: SkyMeta
+
+  constructor(store: TextureStore) {
+    const map = store.get('milkyway')
+    this.sky = { ...DEFAULT_SKY, ...((store.manifest.milkyway as { sky?: Partial<SkyMeta> } | undefined)?.sky ?? {}) }
+    if (map) {
+      const mat = new ShaderMaterial({
+        vertexShader: MILKYWAY_VERT,
+        fragmentShader: MILKYWAY_FRAG,
+        uniforms: { uMap: { value: map }, uBrightness: { value: this.sky.gain }, uWarm: { value: this.sky.warm } },
+        side: BackSide,
+        depthWrite: false,
+      })
+      this.milkyway = new Mesh(new SphereGeometry(1, 96, 48), mat)
+      this.milkyway.renderOrder = -1000
+      this.milkyway.frustumCulled = false
+      // Panorama équirectangulaire en coordonnées galactiques, centre galactique au milieu.
+      // Repère du maillage : X = centre galactique, Y = pôle nord galactique, Z = X × Y.
+      // Une carte retournée de 180° (longitude vers la droite, sud en haut — cas de Solar System
+      // Scope, où les Nuages de Magellan apparaissent au-dessus de la bande) revient à inverser le pôle.
+      const ex = raDecToEqj(266.40510 * DEG, -28.93617 * DEG, new Vector3())
+      eqjToScene(ex.x, ex.y, ex.z, ex)
+      const ngp = raDecToEqj(192.85948 * DEG, 27.12825 * DEG, new Vector3())
+      const ey = eqjToScene(ngp.x, ngp.y, ngp.z, new Vector3())
+      if (this.sky.southUp) ey.negate()
+      const ez = new Vector3().crossVectors(ex, ey).normalize()
+      this.milkyway.matrixAutoUpdate = false
+      this.milkyway.matrix.copy(new Matrix4().makeBasis(ex, ey, ez))
+      this.group.add(this.milkyway)
+      store.onUpgrade((id, tex) => {
+        if (id === 'milkyway') mat.uniforms.uMap.value = tex
+      })
+    }
+  }
+
+  async loadStars(base: string, pixelRatio: number): Promise<void> {
+    const res = await fetchOk(base + 'data/stars.json')
+    const json = (await res.json()) as { stars: [number, number, number, number][]; names: [number, string][] }
+    const n = json.stars.length
+    const pos = new Float32Array(n * 3)
+    const mag = new Float32Array(n)
+    const temp = new Float32Array(n)
+    const v = new Vector3()
+    json.stars.forEach(([ra, dec, m, k], i) => {
+      raDecToEqj(ra, dec, v)
+      eqjToScene(v.x, v.y, v.z, v)
+      pos.set([v.x, v.y, v.z], i * 3)
+      mag[i] = m
+      temp[i] = k
+    })
+    const geo = new BufferGeometry()
+    geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
+    geo.setAttribute('aMag', new Float32BufferAttribute(mag, 1))
+    geo.setAttribute('aTemp', new Float32BufferAttribute(temp, 1))
+    const mat = new ShaderMaterial({
+      vertexShader: STARS_VERT,
+      fragmentShader: STARS_FRAG,
+      uniforms: { uPixelRatio: { value: pixelRatio }, uBrightness: { value: 1.0 }, uFov: { value: 0.8 } },
+      depthWrite: false,
+      transparent: true,
+      blending: 2, // additif
+    })
+    this.stars = new Points(geo, mat)
+    this.stars.frustumCulled = false
+    this.stars.renderOrder = -999
+    this.group.add(this.stars)
+    this.names = json.names.map(([index, name]) => ({
+      index,
+      name,
+      dir: new Vector3(pos[index * 3], pos[index * 3 + 1], pos[index * 3 + 2]),
+      mag: mag[index],
+    }))
+  }
+
+  /** Luminosité relative de la Voie lactée (1 = réglage de référence). */
+  setMilkyWay(level: number): void {
+    if (this.milkyway) {
+      this.milkyway.material.uniforms.uBrightness.value = this.sky.gain * level
+      this.milkyway.visible = level > 0.001
+    }
+  }
+
+  update(fovRad: number, pixelRatio: number): void {
+    if (this.stars) {
+      this.stars.material.uniforms.uFov.value = fovRad
+      this.stars.material.uniforms.uPixelRatio.value = pixelRatio
+    }
+  }
+}

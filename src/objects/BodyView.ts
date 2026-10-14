@@ -1,0 +1,390 @@
+import {
+  AdditiveBlending,
+  BackSide,
+  BufferGeometry,
+  Color,
+  DoubleSide,
+  Group,
+  Mesh,
+  RingGeometry,
+  ShaderMaterial,
+  SphereGeometry,
+  Texture,
+  Vector3,
+  Vector4,
+} from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { BodyDef, ProceduralPreset } from '../data/types'
+import { ringTexture, type TextureStore } from '../engine/textures'
+import { ATMO_FRAG, ATMO_VERT } from '../shaders/atmosphere'
+import { BODY_FRAG, BODY_VERT, CLOUDS_FRAG } from '../shaders/body'
+import { RINGS_FRAG, RINGS_VERT } from '../shaders/rings'
+
+const PROC_INDEX: Record<ProceduralPreset, number> = {
+  rock: 0,
+  'rock-dark': 1,
+  'rock-red': 2,
+  ice: 3,
+  'ice-dirty': 4,
+  sponge: 5,
+  nucleus: 6,
+}
+const MODEL_INDEX = { rock: 0, gas: 1, ice: 2, cloud: 3 } as const
+const _north = new Vector3()
+
+/** cartes complémentaires de la Terre */
+const EARTH_MAPS = ['earth_night', 'earth_clouds', 'earth_specular', 'earth_normal']
+
+let sphereGeo: SphereGeometry | null = null
+const sphere = () => (sphereGeo ??= new SphereGeometry(1, 128, 64))
+let lowSphereGeo: SphereGeometry | null = null
+const lowSphere = () => (lowSphereGeo ??= new SphereGeometry(1, 64, 32))
+
+/** Pseudo-aléatoire déterministe. */
+export function mulberry(seed: number): () => number {
+  let a = seed >>> 0
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0
+    let t = a
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/** Sphère déformée en « patate » (bosses basse fréquence + cratères en creux), UV conservés. */
+export function potatoGeometry(seed: number, segments = 72, amp = 0.16): BufferGeometry {
+  const g = new SphereGeometry(1, segments, Math.round(segments / 2))
+  const rnd = mulberry(seed * 7919 + 13)
+  const lobes = Array.from({ length: 7 }, () => {
+    const v = new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize()
+    return { v, w: (rnd() * 2 - 1) * amp, k: 1.5 + rnd() * 3 }
+  })
+  const craters = Array.from({ length: 10 }, () => ({
+    v: new Vector3(rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1).normalize(),
+    r: 0.18 + rnd() * 0.35,
+    d: 0.04 + rnd() * 0.08,
+  }))
+  const pos = g.getAttribute('position')
+  const p = new Vector3()
+  for (let i = 0; i < pos.count; i++) {
+    p.fromBufferAttribute(pos, i).normalize()
+    let r = 1
+    for (const l of lobes) r += l.w * Math.pow(Math.max(0, p.dot(l.v)), l.k)
+    for (const c of craters) {
+      const d = Math.acos(Math.min(1, p.dot(c.v))) / c.r
+      if (d < 1.2) r -= c.d * (d < 1 ? 1 - d * d : 0) - (d > 0.85 && d < 1.2 ? c.d * 0.25 * (1 - Math.abs(d - 1) / 0.2) : 0)
+    }
+    pos.setXYZ(i, p.x * r, p.y * r, p.z * r)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** Binaire de contact (Arrokoth) : deux lobes aplatis soudés. */
+function contactBinaryGeometry(seed: number): BufferGeometry {
+  const a = potatoGeometry(seed, 64, 0.06)
+  a.scale(1.0, 0.55, 0.9)
+  a.translate(-0.42, 0, 0)
+  const b = potatoGeometry(seed + 1, 64, 0.06)
+  b.scale(0.72, 0.62, 0.72)
+  b.translate(0.62, 0, 0)
+  const m = mergeGeometries([a.toNonIndexed(), b.toNonIndexed()])!
+  m.computeVertexNormals()
+  return m
+}
+
+export interface BodyShading {
+  sunPos: Vector3
+  sunAngR: number
+  light: number
+  occluders: Vector4[]
+  occCount: number
+}
+
+/** Vue 3D d'un corps majeur (planète, planète naine, satellite majeur, astéroïde notable). */
+export class BodyView {
+  readonly group = new Group()
+  readonly mesh: Mesh<BufferGeometry, ShaderMaterial>
+  readonly material: ShaderMaterial
+  atmosphere?: Mesh<BufferGeometry, ShaderMaterial>
+  clouds?: Mesh<BufferGeometry, ShaderMaterial>
+  rings?: Mesh<BufferGeometry, ShaderMaterial>
+  ringTex?: Texture
+  /** rayon équatorial / rayon moyen */
+  readonly eqFactor: number
+  private mapId?: string
+  private readonly bumpBase: number
+  private unsub?: () => void
+  private ringMapId?: string
+  private loRequested = false
+  private opacity = 1
+
+  constructor(
+    readonly def: BodyDef,
+    private store: TextureStore,
+  ) {
+    const R = def.radiusKm
+    const radii = def.radii ?? [R, R, R]
+    this.eqFactor = Math.max(radii[0], radii[2]) / R
+    const shape = def.surface.shape ?? 'sphere'
+    const geo =
+      shape === 'potato'
+        ? potatoGeometry(def.surface.seed ?? 1, def.kind === 'moon' && !def.major ? 32 : 80, R < 30 ? 0.22 : 0.12)
+        : shape === 'contact-binary'
+          ? contactBinaryGeometry(def.surface.seed ?? 1)
+          : def.major && (def.kind === 'planet' || def.kind === 'dwarf' || R > 400)
+            ? sphere()
+            : lowSphere()
+
+    const isEarth = def.id === 'earth'
+    const map = def.surface.map ? store.get(def.surface.map) : null
+    this.mapId = map ? def.surface.map : undefined
+    this.bumpBase = def.surface.bump ?? (map ? 0 : 0.8)
+    const tint = def.surface.tint ?? [1, 1, 1]
+    this.material = new ShaderMaterial({
+      vertexShader: BODY_VERT,
+      fragmentShader: BODY_FRAG,
+      defines: isEarth ? { EARTH: '' } : {},
+      uniforms: {
+        uMap: { value: map },
+        uHasMap: { value: map ? 1 : 0 },
+        uLonOffset: { value: def.surface.lonOffset ?? 0 },
+        uSunPos: { value: new Vector3() },
+        uSunAngR: { value: 0.005 },
+        uLight: { value: 1 },
+        uOcc: { value: [new Vector4(), new Vector4(), new Vector4(), new Vector4()] },
+        uOccCount: { value: 0 },
+        uModel: { value: MODEL_INDEX[def.surface.model] },
+        uBump: { value: 0 },
+        uTint: { value: new Color(...tint) },
+        uProc: { value: PROC_INDEX[def.surface.procedural ?? 'rock'] },
+        uSeed: { value: def.surface.seed ?? 1 },
+        uHaze: { value: new Color(...(def.atmosphere?.haze ?? [1, 1, 1])) },
+        uHazeStrength: { value: def.atmosphere?.hazeStrength ?? 0 },
+        uRadiusWorld: { value: 1 },
+        uRingShadow: { value: 0 },
+        uRingCenter: { value: new Vector3() },
+        uRingNormal: { value: new Vector3(0, 1, 0) },
+        uRingInner: { value: 1 },
+        uRingOuter: { value: 2 },
+        uRingMap: { value: null },
+        uHighlight: { value: 0 },
+        uAlpha: { value: 1 },
+        ...(isEarth
+          ? {
+              uNight: { value: store.get('earth_night') },
+              uClouds: { value: store.get('earth_clouds') },
+              uSpec: { value: store.get('earth_specular') },
+              uNormalMap: { value: store.get('earth_normal') },
+              uHasNormal: { value: store.has('earth_normal') ? 1 : 0 },
+              uCloudShift: { value: 0 },
+            }
+          : {}),
+      },
+    })
+    this.mesh = new Mesh(geo, this.material)
+    this.mesh.scale.set(radii[0] / R, radii[1] / R, radii[2] / R)
+    this.group.add(this.mesh)
+
+    if (isEarth && store.has('earth_clouds')) {
+      const cm = new ShaderMaterial({
+        vertexShader: BODY_VERT,
+        fragmentShader: CLOUDS_FRAG,
+        uniforms: {
+          uClouds: { value: store.get('earth_clouds') },
+          uCloudShift: { value: 0 },
+          uAlpha: this.material.uniforms.uAlpha,
+          uSunPos: this.material.uniforms.uSunPos,
+          uSunAngR: this.material.uniforms.uSunAngR,
+          uLight: this.material.uniforms.uLight,
+          uOcc: this.material.uniforms.uOcc,
+          uOccCount: this.material.uniforms.uOccCount,
+        },
+        transparent: true,
+        depthWrite: false,
+      })
+      this.clouds = new Mesh(sphere(), cm)
+      this.clouds.scale.set((radii[0] / R) * 1.006, (radii[1] / R) * 1.006, (radii[2] / R) * 1.006)
+      this.clouds.renderOrder = 1
+      this.group.add(this.clouds)
+    }
+
+    if (def.atmosphere) {
+      const a = def.atmosphere
+      const am = new ShaderMaterial({
+        vertexShader: ATMO_VERT,
+        fragmentShader: ATMO_FRAG,
+        uniforms: {
+          uCenter: { value: new Vector3() },
+          uRadius: { value: 1 },
+          uAtmoRadius: { value: 1 + a.thickness },
+          uSunPos: this.material.uniforms.uSunPos,
+          // β normalisés : épaisseur optique verticale ≈ β × uScaleH
+          uBetaR: { value: new Vector3(...a.rayleigh).multiplyScalar(1.4) },
+          uBetaM: { value: a.mie * 0.8 },
+          uMieG: { value: a.mieG },
+          uScaleH: { value: 0.25 },
+          uIntensity: { value: a.intensity },
+          uLight: this.material.uniforms.uLight,
+          uOcc: this.material.uniforms.uOcc,
+          uOccCount: this.material.uniforms.uOccCount,
+          uSunAngR: this.material.uniforms.uSunAngR,
+          uPole: { value: new Vector3(0, 1, 0) },
+          uStretch: { value: Math.max(radii[0], radii[2]) / radii[1] },
+        },
+        side: BackSide,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
+      })
+      this.atmosphere = new Mesh(lowSphere(), am)
+      const f = this.eqFactor * (1 + a.thickness)
+      this.atmosphere.scale.set(f, f * (radii[1] / Math.max(radii[0], radii[2])), f)
+      this.atmosphere.renderOrder = 2
+      this.group.add(this.atmosphere)
+    }
+
+    if (def.rings) {
+      const r = def.rings
+      const rg = new RingGeometry(r.inner / R, r.outer / R, 256, 1)
+      this.ringMapId = r.map
+      const base = r.map ? store.get(r.map) : null
+      this.ringTex = r.map && base ? base : ringTexture(r, null)
+      const rm = new ShaderMaterial({
+        vertexShader: RINGS_VERT,
+        fragmentShader: RINGS_FRAG,
+        uniforms: {
+          uMap: { value: this.ringTex },
+          uInner: { value: r.inner / R },
+          uOuter: { value: r.outer / R },
+          uSunPos: this.material.uniforms.uSunPos,
+          uCenter: { value: new Vector3() },
+          uNormal: { value: new Vector3(0, 1, 0) },
+          uPlanetRadius: { value: 1 },
+          uPlanetFlattening: { value: 1 - radii[1] / Math.max(radii[0], radii[2]) },
+          uLight: this.material.uniforms.uLight,
+          uBrightness: { value: r.brightness },
+          uArcs: { value: r.arcs ? 1 : 0 },
+          uArcR0: { value: 0.95 },
+          uArcR1: { value: 1.0 },
+          uTime: { value: 0 },
+          uFade: { value: 1 },
+        },
+        side: DoubleSide,
+        transparent: true,
+        depthWrite: false,
+      })
+      this.rings = new Mesh(rg, rm)
+      this.rings.rotation.x = -Math.PI / 2
+      this.rings.renderOrder = 3
+      this.group.add(this.rings)
+      // ombre des anneaux sur la planète
+      this.material.uniforms.uRingShadow.value = 1
+      this.material.uniforms.uRingMap.value = this.ringTex
+      this.material.uniforms.uRingInner.value = r.inner / R
+      this.material.uniforms.uRingOuter.value = r.outer / R
+    }
+
+    this.unsub = store.onUpgrade((id, tex) => {
+      if (id === this.mapId) this.material.uniforms.uMap.value = tex
+      if (isEarth && id === 'earth_night') this.material.uniforms.uNight.value = tex
+      if (isEarth && id === 'earth_specular') this.material.uniforms.uSpec.value = tex
+      if (isEarth && id === 'earth_normal') this.material.uniforms.uNormalMap.value = tex
+      if (isEarth && id === 'earth_clouds') {
+        this.material.uniforms.uClouds.value = tex
+        if (this.clouds) this.clouds.material.uniforms.uClouds.value = tex
+      }
+      if (id === this.ringMapId && this.rings) {
+        this.rings.material.uniforms.uMap.value = tex
+        this.material.uniforms.uRingMap.value = tex
+      }
+    })
+  }
+
+  /** Demande les cartes 2k (le corps devient assez grand à l'écran pour dépasser sa vignette). */
+  requestLo(): void {
+    if (this.loRequested) return
+    this.loRequested = true
+    if (this.mapId) this.store.request(this.mapId)
+    if (this.def.id === 'earth') for (const id of EARTH_MAPS) this.store.request(id)
+    if (this.ringMapId) this.store.request(this.ringMapId)
+  }
+
+  /** Demande les textures haute résolution (au focus), précédées des cartes 2k si besoin. */
+  requestHi(): void {
+    this.requestLo()
+    if (this.mapId) this.store.requestHi(this.mapId)
+    if (this.def.id === 'earth') {
+      this.store.requestHi('earth_night')
+      this.store.requestHi('earth_clouds')
+    }
+    if (this.ringMapId) this.store.requestHi(this.ringMapId)
+  }
+
+  /**
+   * Fondu (calques, lunes noyées dans le disque de leur planète). Le globe ne passe en rendu
+   * transparent que pendant le fondu, pour garder le tri et l'écriture de profondeur des corps opaques.
+   */
+  setOpacity(a: number): void {
+    if (a === this.opacity) return
+    this.opacity = a
+    const fading = a < 0.999
+    if (this.material.transparent !== fading) {
+      this.material.transparent = fading
+      this.material.needsUpdate = true
+    }
+    this.material.uniforms.uAlpha.value = fading ? a : 1
+    if (this.atmosphere) this.atmosphere.material.uniforms.uIntensity.value = this.def.atmosphere!.intensity * a
+  }
+
+  /** Met à jour les uniforms pour l'image courante. `radius` : rayon moyen affiché (u). */
+  update(radius: number, shading: BodyShading, time: number, jd: number, screenRadius = 100): void {
+    const u = this.material.uniforms
+    // relief seulement quand le disque est assez grand à l'écran
+    u.uBump.value = this.bumpBase * Math.min(1, Math.max(0, (screenRadius - 6) / 30))
+    u.uSunPos.value.copy(shading.sunPos)
+    u.uSunAngR.value = shading.sunAngR
+    u.uLight.value = shading.light
+    u.uOccCount.value = shading.occCount
+    for (let k = 0; k < shading.occCount; k++) u.uOcc.value[k].copy(shading.occluders[k])
+    u.uRadiusWorld.value = radius
+    const pos = this.group.position
+    const north = _north.set(0, 1, 0).applyQuaternion(this.group.quaternion)
+    if (this.rings) {
+      const ru = this.rings.material.uniforms
+      ru.uCenter.value.copy(pos)
+      ru.uNormal.value.copy(north)
+      ru.uPlanetRadius.value = radius * this.eqFactor
+      // arcs d'Adams : mouvement moyen (820,12°/j) relatif à la rotation de Neptune (536,31°/j)
+      ru.uTime.value = (((jd - 2451545) * 283.81 * Math.PI) / 180) % (Math.PI * 2)
+      u.uRingCenter.value.copy(pos)
+      u.uRingNormal.value.copy(north)
+      u.uRingInner.value = (this.def.rings!.inner / this.def.radiusKm) * radius
+      u.uRingOuter.value = (this.def.rings!.outer / this.def.radiusKm) * radius
+    }
+    if (this.atmosphere) {
+      const au = this.atmosphere.material.uniforms
+      au.uCenter.value.copy(pos)
+      au.uRadius.value = radius * this.eqFactor
+      au.uAtmoRadius.value = radius * this.eqFactor * (1 + this.def.atmosphere!.thickness)
+      au.uPole.value.copy(north)
+    }
+    if (this.def.id === 'earth') {
+      // dérive lente de la couche nuageuse
+      const shift = (time * 0.00002) % 1
+      u.uCloudShift.value = shift
+      if (this.clouds) this.clouds.material.uniforms.uCloudShift.value = shift
+    }
+  }
+
+  dispose(): void {
+    this.unsub?.()
+    this.material.dispose()
+    if (this.mesh.geometry !== sphereGeo && this.mesh.geometry !== lowSphereGeo) this.mesh.geometry.dispose()
+    this.atmosphere?.material.dispose()
+    this.clouds?.material.dispose()
+    this.rings?.geometry.dispose()
+    this.rings?.material.dispose()
+  }
+}

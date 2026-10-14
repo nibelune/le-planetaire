@@ -1,0 +1,288 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink-0);
+  color: var(--text-1);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  font-feature-settings: 'tnum' 1, 'cv11' 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior: none;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+input {
+  font: inherit;
+  color: inherit;
+}
+
+::selection {
+  background: var(--gold-soft);
+}
+
+:focus-visible {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}
+
+.scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.14) transparent;
+}
+
+/*
+ * Verre porté par un pseudo-élément, pour les barres qui contiennent des panneaux surgissants
+ * (menu Calques, sélecteur de date) : un élément à backdrop-filter isole le flou de ses descendants,
+ * qui ne pourraient alors plus flouter la scène derrière eux.
+ */
+.glass-shell {
+  position: relative;
+  z-index: 0;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.glass-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  pointer-events: none;
+}
+
+.glass {
+  background: var(--glass);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.eyebrow {
+  font-size: 10.5px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-weight: 500;
+}
+
+.display {
+  font-family: var(--font-display);
+}
+
+/* ---------------------------------------------------------------- étiquettes de la scène */
+.labels {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+}
+
+.lbl {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  will-change: transform;
+  font-family: var(--font-ui);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-2);
+  text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1);
+  transition: color 0.25s var(--ease);
+}
+
+.lbl .dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--c, #fff);
+  opacity: 0;
+}
+
+.lbl.k-planet,
+.lbl.k-star {
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  color: var(--text-1);
+}
+
+.lbl.k-dwarf {
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  font-style: italic;
+  text-transform: none;
+}
+
+.lbl.k-moon {
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: var(--text-2);
+}
+
+.lbl.k-moon.minor {
+  font-size: 8.5px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: none;
+}
+
+.lbl.k-comet {
+  color: #b9d3f2;
+  font-style: italic;
+  text-transform: none;
+  letter-spacing: 0.04em;
+  font-size: 11px;
+}
+
+.lbl.k-spacecraft {
+  color: #e9cf96;
+  font-size: 9.5px;
+}
+
+.lbl.k-spacecraft .dot {
+  opacity: 1;
+  width: 5px;
+  height: 5px;
+  border-radius: 0;
+  transform: rotate(45deg);
+}
+
+/* satellites artificiels : petites capitales froides, pastille en forme de satellite */
+.lbl.k-satellite {
+  color: #cfe3f5;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.lbl.k-satellite .dot {
+  opacity: 1;
+  width: 9px;
+  height: 3px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, var(--c) 0 35%, transparent 35% 42%, #fff 42% 58%, transparent 58% 65%, var(--c) 65%);
+}
+
+.lbl.k-asteroid,
+.lbl.k-kbo {
+  font-size: 9.5px;
+  color: var(--text-3);
+}
+
+.lbl.star {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: none;
+  color: rgba(200, 210, 235, 0.38);
+}
+
+/* étiquette centrée sous un grand disque : sans pastille, et l'espacement ajouté après la
+   dernière lettre est compensé pour que le mot soit optiquement centré */
+.lbl.below {
+  justify-content: center;
+  gap: 0;
+}
+.lbl.below .dot {
+  display: none;
+}
+.lbl.below .name {
+  margin-right: -0.14em;
+}
+.lbl.k-planet.below .name,
+.lbl.k-star.below .name {
+  margin-right: -0.2em;
+}
+.lbl.k-moon.below .name {
+  margin-right: -0.16em;
+}
+.lbl.k-dwarf.below .name {
+  margin-right: -0.08em;
+}
+
+.lbl.hovered,
+.lbl.selected,
+.lbl.focus {
+  color: var(--gold);
+}
+
+.reticle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+  border: 1px solid var(--gold-glow);
+  box-shadow: 0 0 0 3px rgba(216, 182, 115, 0.06);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.reticle::before,
+.reticle::after {
+  content: '';
+  position: absolute;
+  background: var(--gold);
+  opacity: 0.8;
+}
+
+.reticle::before {
+  left: 50%;
+  top: -5px;
+  width: 1px;
+  height: 5px;
+}
+
+.reticle::after {
+  left: 50%;
+  bottom: -5px;
+  width: 1px;
+  height: 5px;
+}
+
+.reticle.large {
+  border-color: rgba(216, 182, 115, 0.22);
+}
+
+.reticle.hover {
+  border-style: dashed;
+  border-color: rgba(241, 235, 223, 0.35);
+  box-shadow: none;
+}
+
+.reticle.hover::before,
+.reticle.hover::after {
+  display: none;
+}

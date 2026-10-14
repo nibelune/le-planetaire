@@ -1,0 +1,99 @@
+{
+ "planets": [
+  "",
+  "venus",
+  "earth",
+  "mars",
+  "jupiter",
+  "saturn",
+  "uranus",
+  "neptune",
+  "pluto"
+ ],
+ "craft": [
+  {
+   "id": "voyager1",
+   "offset": 0,
+   "count": 7549,
+   "start": 2443392.5,
+   "end": 2464326.5
+  },
+  {
+   "id": "voyager2",
+   "offset": 483136,
+   "count": 8123,
+   "start": 2443376.5,
+   "end": 2464328.5
+  },
+  {
+   "id": "pioneer10",
+   "offset": 1003008,
+   "count": 6024,
+   "start": 2441380.5,
+   "end": 2464328.5
+  },
+  {
+   "id": "pioneer11",
+   "offset": 1388544,
+   "count": 6209,
+   "start": 2441779.5,
+   "end": 2464327.5
+  },
+  {
+   "id": "galileo",
+   "offset": 1785920,
+   "count": 7684,
+   "start": 2447819.5,
+   "end": 2452903.5
+  },
+  {
+   "id": "cassini",
+   "offset": 2277696,
+   "count": 12036,
+   "start": 2450737.5,
+   "end": 2458011.5
+  },
+  {
+   "id": "newhorizons",
+   "offset": 3048000,
+   "count": 4094,
+   "start": 2453755.5,
+   "end": 2464327.5
+  },
+  {
+   "id": "juno",
+   "offset": 3310016,
+   "count": 7922,
+   "start": 2455779.5,
+   "end": 2460933.5
+  },
+  {
+   "id": "parker",
+   "offset": 3817024,
+   "count": 5395,
+   "start": 2458343.5,
+   "end": 2461040.5
+  },
+  {
+   "id": "juice",
+   "offset": 4162304,
+   "count": 2642,
+   "start": 2460049.5,
+   "end": 2463067.5
+  },
+  {
+   "id": "clipper",
+   "offset": 4331392,
+   "count": 2249,
+   "start": 2460598.5,
+   "end": 2463962.5
+  },
+  {
+   "id": "jwst",
+   "offset": 4475328,
+   "count": 7139,
+   "start": 2459574.5,
+   "end": 2463143.5
+  }
+ ]
+}

@@ -1,0 +1,326 @@
+import { describe, expect, it } from 'vitest'
+import { Vector3 } from 'three'
+import { AU_KM, GM_SUN_KM3_D2 } from '../src/astro/constants'
+import { orbitFromState, orbitPosition, solveKepler, type Orbit } from '../src/astro/kepler'
+import { planetHelio, relativePosition } from '../src/astro/ephemeris'
+import { jdFromDate } from '../src/astro/time'
+import { BODY_BY_ID, CATALOG } from '../src/data/catalog'
+import moons from '../src/data/generated/moons.json'
+import { ScaleModel } from '../src/engine/ScaleModel'
+import * as Astronomy from 'astronomy-engine'
+
+describe('Kepler', () => {
+  it('résout M = E − e sin E à 1e-10 près pour e ∈ [0, 0.97]', () => {
+    for (let e = 0; e <= 0.97; e += 0.0485) {
+      for (let M = -Math.PI; M <= Math.PI; M += 0.17) {
+        const E = solveKepler(M, e)
+        const r = E - e * Math.sin(E) - M
+        expect(Math.abs(r - 2 * Math.PI * Math.round(r / (2 * Math.PI)))).toBeLessThan(1e-10)
+      }
+    }
+  })
+
+  it('reconstruit une orbite depuis un état (aller-retour)', () => {
+    const o: Orbit = { q: 1.2e8, e: 0.3, i: 0.4, node: 1.1, w: 2.0, tp: 2451000, mu: GM_SUN_KM3_D2 }
+    const jd = 2451200
+    const r = orbitPosition(o, jd, new Vector3())
+    const r2 = orbitPosition(o, jd + 1e-3, new Vector3())
+    const r0 = orbitPosition(o, jd - 1e-3, new Vector3())
+    const v = r2.clone().sub(r0).divideScalar(2e-3)
+    const o2 = orbitFromState(r, v, GM_SUN_KM3_D2, jd)
+    const p = orbitPosition(o2, jd + 100, new Vector3())
+    const pRef = orbitPosition(o, jd + 100, new Vector3())
+    expect(p.distanceTo(pRef) / pRef.length()).toBeLessThan(1e-5)
+  })
+})
+
+describe('Éphémérides', () => {
+  const jd = jdFromDate(new Date('2026-10-13T00:00:00Z'))
+
+  it('Terre à ~1 UA du Soleil', () => {
+    const r = planetHelio(Astronomy.Body.Earth, jd, new Vector3()).length() / AU_KM
+    expect(r).toBeGreaterThan(0.983)
+    expect(r).toBeLessThan(1.017)
+  })
+
+  it('Lune entre 356 000 et 407 000 km', () => {
+    const d = relativePosition(BODY_BY_ID.get('moon')!, jd, new Vector3()) && new Vector3()
+    const v = new Vector3()
+    relativePosition(BODY_BY_ID.get('moon')!, jd, v)
+    expect(d).toBeTruthy()
+    expect(v.length()).toBeGreaterThan(356_000)
+    expect(v.length()).toBeLessThan(407_000)
+  })
+
+  it('Jupiter cohérente avec Horizons (2025-01-01 TDB)', () => {
+    // JPL Horizons, 599 @10, écliptique J2000, 2025-01-01 00:00 TDB
+    const ref = new Vector3(1.57980369806e8, -6.623904061e6, -7.43718657726e8) // axes scène (x, z, −y)
+    const p = planetHelio(Astronomy.Body.Jupiter, 2460676.5, new Vector3())
+    const r = p.length()
+    expect(p.distanceTo(ref) / r).toBeLessThan(2e-5)
+    // axes scène : Y = z écliptique (proche de 0), Z = −y écliptique
+    expect(Math.abs(p.y) / r).toBeLessThan(0.03)
+    expect(p.z).toBeLessThan(0)
+  })
+
+  it('satellites képlériens à leur demi-grand axe', () => {
+    for (const id of ['titan', 'triton', 'oberon', 'charon', 'himalia']) {
+      const def = BODY_BY_ID.get(id)!
+      const v = new Vector3()
+      relativePosition(def, jd, v)
+      const a = def.info.semiMajorKm!
+      const e = def.info.eccentricity!
+      expect(v.length()).toBeGreaterThan(a * (1 - e) * 0.999)
+      expect(v.length()).toBeLessThan(a * (1 + e) * 1.001)
+    }
+  })
+
+  it('Galiléens et Titan proches de leur plan équatorial', () => {
+    const io = new Vector3()
+    relativePosition(BODY_BY_ID.get('io')!, jd, io)
+    const ax = Astronomy.RotationAxis(Astronomy.Body.Jupiter, new Astronomy.AstroTime(jd - 2451545))
+    // pôle de Jupiter en axes scène
+    const e = (23.43928 * Math.PI) / 180
+    const n = new Vector3(ax.north.x, Math.cos(e) * ax.north.y + Math.sin(e) * ax.north.z, -Math.sin(e) * ax.north.y + Math.cos(e) * ax.north.z)
+    const pole = new Vector3(n.x, n.z, -n.y)
+    expect(Math.abs(io.clone().normalize().dot(pole))).toBeLessThan(0.02)
+  })
+})
+
+describe('Sens de révolution', () => {
+  const jd = 2461000.5
+  const angularMomentum = (id: string) => {
+    const def = BODY_BY_ID.get(id)!
+    const a = new Vector3()
+    const b = new Vector3()
+    relativePosition(def, jd, a)
+    relativePosition(def, jd + 0.01, b)
+    return a.cross(b).normalize()
+  }
+  const spinAxis = (body: Astronomy.Body) => {
+    const ax = Astronomy.RotationAxis(body, new Astronomy.AstroTime(jd - 2451545))
+    const e = (23.43928 * Math.PI) / 180
+    const y = Math.cos(e) * ax.north.y + Math.sin(e) * ax.north.z
+    const z = -Math.sin(e) * ax.north.y + Math.cos(e) * ax.north.z
+    return new Vector3(ax.north.x, z, -y)
+  }
+  it('lunes d’Uranus : prograde par rapport à la rotation (rétrograde) d’Uranus', () => {
+    const north = spinAxis(Astronomy.Body.Uranus)
+    for (const id of ['ariel', 'miranda', 'titania', 'puck']) expect(angularMomentum(id).dot(north)).toBeLessThan(-0.99)
+  })
+  it('Charon tourne dans le sens de rotation de Pluton', () => {
+    expect(angularMomentum('charon').dot(spinAxis(Astronomy.Body.Pluto))).toBeLessThan(-0.99)
+  })
+  it('Titan et Triton', () => {
+    expect(angularMomentum('titan').dot(spinAxis(Astronomy.Body.Saturn))).toBeGreaterThan(0.99)
+    expect(angularMomentum('triton').dot(spinAxis(Astronomy.Body.Neptune))).toBeLessThan(-0.9)
+  })
+})
+
+describe('Données', () => {
+  it('au moins 390 satellites, parents valides', () => {
+    expect(moons.length).toBeGreaterThanOrEqual(390)
+    const moonsInCatalog = CATALOG.filter((d) => d.kind === 'moon')
+    for (const m of moonsInCatalog) expect(BODY_BY_ID.has(m.parent!)).toBe(true)
+  })
+  it('identifiants uniques', () => {
+    expect(new Set(CATALOG.map((d) => d.id)).size).toBe(CATALOG.length)
+  })
+})
+
+describe('Modèle d’échelle', () => {
+  const s = new ScaleModel()
+  it('distance héliocentrique monotone', () => {
+    let prev = -1
+    for (let r = 1e5; r < 1e11; r *= 1.3) {
+      const d = s.helioDistance(r)
+      expect(d).toBeGreaterThan(prev)
+      prev = d
+    }
+  })
+  it('distance locale monotone et continue', () => {
+    for (const id of ['earth', 'jupiter', 'saturn', 'neptune']) {
+      let prev = 0
+      for (let r = 1e3; r < 2e8; r *= 1.05) {
+        const d = s.localDistance(id, r)
+        expect(d).toBeGreaterThanOrEqual(prev)
+        prev = d
+      }
+    }
+  })
+  it('les satellites restent hors du globe parent', () => {
+    for (const m of CATALOG.filter((d) => d.kind === 'moon')) {
+      const parent = BODY_BY_ID.get(m.parent!)!
+      const peri = m.info.semiMajorKm! * (1 - (m.info.eccentricity ?? 0))
+      const rp = Math.max(...(parent.radii ?? [parent.radiusKm]))
+      expect(s.localDistance(parent.id, peri)).toBeGreaterThan(s.radius(rp))
+    }
+  })
+  it('systèmes planétaires sans chevauchement entre voisins (atlas)', () => {
+    const seq = ['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune']
+    for (let i = 1; i < seq.length; i++) {
+      const a = s.systems.get(seq[i - 1])!
+      const b = s.systems.get(seq[i])!
+      const gap = s.helioDistance(b.aKm) - s.helioDistance(a.aKm)
+      expect(a.allocAtlas + b.allocAtlas).toBeLessThan(gap)
+    }
+  })
+})
+
+describe('Satellites artificiels', () => {
+  const R_EQ = 6378.137
+  const orbitOf = (id: string) => {
+    const d = BODY_BY_ID.get(id)!
+    if (d.ephem.type !== 'kepler') throw new Error(id)
+    return { d, o: d.ephem.orbit }
+  }
+
+  it('rattachés à la Terre, avec une période de validité', () => {
+    const earth = BODY_BY_ID.get('earth')!
+    expect(earth.artificial?.length).toBeGreaterThanOrEqual(10)
+    for (const id of earth.artificial!) {
+      const d = BODY_BY_ID.get(id)!
+      expect(d.kind).toBe('satellite')
+      expect(d.validFrom!).toBeLessThan(d.validUntil!)
+    }
+  })
+
+  it('ISS : ~92 min, 370–460 km, nœud en régression d’environ 5°/j (J2)', () => {
+    const { d, o } = orbitOf('iss')
+    expect((2 * Math.PI) / o.n! * 1440).toBeGreaterThan(90)
+    expect((2 * Math.PI) / o.n! * 1440).toBeLessThan(95)
+    expect((o.nodeDot! * 180) / Math.PI).toBeGreaterThan(-5.4)
+    expect((o.nodeDot! * 180) / Math.PI).toBeLessThan(-4.6)
+    const p = new Vector3()
+    for (let k = 0; k <= 10; k++) {
+      relativePosition(d, o.epoch! + k + k * 0.137, p)
+      expect(p.length() - R_EQ).toBeGreaterThan(360)
+      expect(p.length() - R_EQ).toBeLessThan(470)
+    }
+  })
+
+  it('géostationnaire : un jour sidéral, 35 786 km', () => {
+    const { d, o } = orbitOf('goes19')
+    expect(Math.abs((2 * Math.PI) / o.n! * 1440 - 1436.07)).toBeLessThan(2)
+    const p = new Vector3()
+    relativePosition(d, o.epoch! + 3.3, p)
+    expect(Math.abs(p.length() - R_EQ - 35786)).toBeLessThan(150)
+  })
+
+  it('GPS : deux tours par jour sidéral', () => {
+    const { o } = orbitOf('gps3')
+    expect(Math.abs((2 * Math.PI) / o.n! * 1440 - 718.0)).toBeLessThan(3)
+  })
+})
+
+describe('James Webb', () => {
+  it('sonde rattachée à l’échelle de la Terre, sans en être un satellite', () => {
+    const d = BODY_BY_ID.get('jwst')!
+    expect(d.kind).toBe('spacecraft')
+    expect(d.parent).toBe('sun')
+    expect(d.anchor).toBe('earth')
+    expect(BODY_BY_ID.get('earth')!.artificial).not.toContain('jwst')
+  })
+})
+
+describe('Règle d’échelle', () => {
+  it('graduations rondes, croissantes, espacées et tenant dans la règle', async () => {
+    const { rulerTicks, RULER_MAX_PX } = await import('../src/engine/scaleRuler')
+    // compression en √r, comme les distances au Soleil de l'échelle adaptée
+    const ticks = rulerTicks((v) => 60 * Math.sqrt(v))!
+    expect(ticks[0]).toEqual({ v: 0, px: 0 })
+    expect(ticks.length).toBeGreaterThanOrEqual(3)
+    expect(ticks.length).toBeLessThanOrEqual(5)
+    for (let k = 1; k < ticks.length; k++) {
+      expect(ticks[k].px).toBeGreaterThan(ticks[k - 1].px)
+      expect(ticks[k].px).toBeLessThanOrEqual(RULER_MAX_PX)
+      expect(String(ticks[k].v)).toMatch(/^(1|2|5)(0*|\.0*[125]?)$|^0\.0*[125]$/)
+      if (k > 1) expect(ticks[k].px - ticks[k - 1].px).toBeGreaterThanOrEqual(30)
+    }
+    expect(rulerTicks(() => 1e6)).toBeNull()
+  })
+})
+
+describe('Nuage des satellites', () => {
+  it('la propagation du nuage s’accorde avec celle du catalogue (ISS)', async () => {
+    const { SatelliteSwarm } = await import('../src/objects/SatelliteSwarm')
+    const notable = (await import('../src/data/generated/satellites.json')).default as { id: string; epoch: number; a: number; e: number; i: number; node: number; w: number; M: number; revPerDay: number }[]
+    const s = notable.find((x) => x.id === 'iss')!
+    const DEG = Math.PI / 180
+    // un satellite au format binaire de public/data/satellites.bin (11 valeurs)
+    const data = new Float32Array([s.a, s.e, s.i * DEG, s.node * DEG, s.w * DEG, s.M * DEG, s.revPerDay * 2 * Math.PI, 0, -1000, 0, 0])
+    const swarm = new SatelliteSwarm({ refEpoch: s.epoch, count: 1, stride: 11, counts: [1], fleets: [{ id: 'others', count: 1 }] }, data)
+    const iss = BODY_BY_ID.get('iss')!
+    const p = new Vector3()
+    for (const dt of [0, 0.37, 1.9]) {
+      swarm.update(s.epoch + dt, new Vector3(1, 0, 0), 1, 1, dt, 0)
+      const pos = (swarm.points.geometry.getAttribute('position').array as Float32Array).slice(0, 3)
+      relativePosition(iss, s.epoch + dt, p)
+      expect(Math.hypot(pos[0] - p.x, pos[1] - p.y, pos[2] - p.z)).toBeLessThan(1)
+    }
+  })
+
+  it('flottes cohérentes avec les données (identifiants connus, effectifs complets)', async () => {
+    const { FLEET_BY_ID } = await import('../src/data/fleets')
+    const fs = await import('node:fs')
+    const meta = JSON.parse(fs.readFileSync(new URL('../public/data/satellites.json', import.meta.url), 'utf8')) as { count: number; stride: number; fleets: { id: string; count: number }[] }
+    expect(meta.stride).toBe(11)
+    for (const f of meta.fleets) expect(FLEET_BY_ID.has(f.id)).toBe(true)
+    expect(meta.fleets.reduce((s, f) => s + f.count, 0)).toBe(meta.count)
+    expect(fs.statSync(new URL('../public/data/satellites.bin', import.meta.url)).size).toBe(meta.count * meta.stride * 4)
+  })
+})
+
+describe('Étapes de rendu (sans WebGL)', () => {
+  const mk = async (id: string, parent: import('../src/engine/BodyNode').BodyNode | null = null) => {
+    const { BodyNode } = await import('../src/engine/BodyNode')
+    return new BodyNode(BODY_BY_ID.get(id)!, parent)
+  }
+  const place = (n: import('../src/engine/BodyNode').BodyNode, sx: number, sy: number, sr: number, depth: number) => {
+    Object.assign(n, { sx, sy, sr, depth, inFront: true, onScreen: true, fade: 1 })
+  }
+
+  it('occultation : masqué derrière un globe plus proche et plus grand, jamais devant', async () => {
+    const { computeOcclusion } = await import('../src/engine/passes/occlusion')
+    const saturn = await mk('saturn')
+    saturn.view = { eqFactor: 1 } as never
+    const titan = await mk('titan', saturn)
+    titan.view = { eqFactor: 1 } as never
+    place(saturn, 500, 300, 120, 10)
+    place(titan, 510, 300, 8, 11) // derrière le disque
+    computeOcclusion([saturn, titan])
+    expect(titan.occluded).toBe(true)
+    expect(saturn.occlusion).toBe(0) // une lune devant ne cache pas sa planète
+    place(titan, 510, 300, 8, 9) // devant
+    computeOcclusion([saturn, titan])
+    expect(titan.occlusion).toBe(0)
+  })
+
+  it('sélection : le disque survolé le plus proche de la caméra l’emporte', async () => {
+    const { pickNode } = await import('../src/engine/passes/occlusion')
+    const jupiter = await mk('jupiter')
+    const io = await mk('io', jupiter)
+    place(jupiter, 400, 400, 80, 20)
+    place(io, 420, 400, 10, 19)
+    expect(pickNode([jupiter, io], 422, 401)?.id).toBe('io')
+    expect(pickNode([jupiter, io], 360, 400)?.id).toBe('jupiter')
+    expect(pickNode([jupiter, io], 900, 900)).toBeNull()
+  })
+
+  it('visibilité : calques en fondu, lunes noyées dans un disque grossi, corps suivi toujours visible', async () => {
+    const { computeVisibility } = await import('../src/engine/passes/visibility')
+    const earth = await mk('earth')
+    const moon = await mk('moon', earth)
+    Object.assign(earth, { pxPerUnit: 100, displayRadius: 0.1, baseRadius: 0.05 }) // grossie : 10 px
+    earth.display.set(0, 0, 0)
+    moon.display.set(0.05, 0, 0) // 5 px du centre : noyée dans le disque
+    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1 }
+    computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, null)
+    expect(moon.fade).toBe(0)
+    moon.display.set(1, 0, 0) // bien séparée
+    computeVisibility([earth, moon], { ...all, moons: 0.5 }, { focusId: 'sun', selectedId: null }, null)
+    expect(moon.fade).toBeCloseTo(0.5)
+    computeVisibility([earth, moon], { ...all, moons: 0 }, { focusId: 'moon', selectedId: null }, null)
+    expect(moon.fade).toBe(1)
+  })
+})

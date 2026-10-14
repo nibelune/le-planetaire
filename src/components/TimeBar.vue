@@ -1,0 +1,206 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { dateFromJd, SPEEDS } from '../astro/time'
+import { tr } from '../i18n'
+import { app, engineRef } from '../state/app'
+import { formatDate } from '../ui/format'
+import DatePicker from './DatePicker.vue'
+import Icon from './Icon.vue'
+
+const pickerOpen = ref(false)
+const date = computed(() => (app.jd ? dateFromJd(app.jd) : new Date()))
+const dateText = computed(() => formatDate(app.lang, date.value, false))
+const timeText = computed(() => {
+  const d = date.value
+  return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')} UTC`
+})
+const rate = computed(() => tr.value.time.rates[SPEEDS[app.speedIndex].key])
+
+function clock() {
+  return engineRef.value?.clock
+}
+function togglePlay() {
+  const c = clock()
+  if (!c) return
+  c.playing = !c.playing
+  app.playing = c.playing
+}
+function faster() {
+  const c = clock()
+  if (!c) return
+  if (c.direction < 0) {
+    if (c.speedIndex === 0) c.direction = 1
+    else c.speedIndex--
+  } else c.speedIndex = Math.min(SPEEDS.length - 1, c.speedIndex + 1)
+  sync()
+}
+function slower() {
+  const c = clock()
+  if (!c) return
+  if (c.direction > 0) {
+    if (c.speedIndex === 0) c.direction = -1
+    else c.speedIndex--
+  } else c.speedIndex = Math.min(SPEEDS.length - 1, c.speedIndex + 1)
+  sync()
+}
+function reverse() {
+  const c = clock()
+  if (!c) return
+  c.direction = c.direction > 0 ? -1 : 1
+  sync()
+}
+function now() {
+  const c = clock()
+  if (!c) return
+  c.setDate(new Date())
+  c.direction = 1
+  c.speedIndex = 0
+  c.playing = true
+  sync()
+}
+function sync() {
+  const c = clock()
+  if (!c) return
+  app.speedIndex = c.speedIndex
+  app.direction = c.direction
+  app.playing = c.playing
+  app.jd = c.jd
+}
+
+defineExpose({ togglePlay, faster, slower, now, reverse })
+</script>
+
+<template>
+  <div class="timebar glass-shell" data-ui-block>
+    <div class="controls">
+      <button class="btn" :class="{ on: app.direction < 0 }" :title="tr.time.reverse" :aria-label="tr.time.reverse" @click="reverse"><Icon name="reverse" :size="16" /></button>
+      <button class="btn" :title="tr.time.slower" :aria-label="tr.time.slower" @click="slower"><Icon name="slower" :size="15" /></button>
+      <button class="btn play" :title="app.playing ? tr.time.pause : tr.time.play" :aria-label="app.playing ? tr.time.pause : tr.time.play" @click="togglePlay">
+        <Icon :name="app.playing ? 'pause' : 'play'" :size="18" />
+      </button>
+      <button class="btn" :title="tr.time.faster" :aria-label="tr.time.faster" @click="faster"><Icon name="faster" :size="15" /></button>
+    </div>
+    <div class="readout">
+      <div class="date display">{{ dateText }}</div>
+      <div class="sub">
+        <span class="time">{{ timeText }}</span>
+        <span class="dot">·</span>
+        <span class="rate" :class="{ rev: app.direction < 0, paused: !app.playing }">{{ app.direction < 0 ? '−' : '' }}{{ rate }}</span>
+      </div>
+    </div>
+    <div class="controls">
+      <button class="btn" :title="tr.time.now" :aria-label="tr.time.now" @click="now"><Icon name="now" :size="16" /></button>
+      <button
+        class="btn"
+        :class="{ open: pickerOpen }"
+        data-date-toggle
+        :title="tr.time.pick"
+        :aria-label="tr.time.pick"
+        :aria-expanded="pickerOpen"
+        @click="pickerOpen = !pickerOpen"
+      >
+        <Icon name="calendar" :size="16" />
+      </button>
+      <Transition name="pop"><DatePicker v-if="pickerOpen" @close="pickerOpen = false" /></Transition>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.timebar {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  z-index: 12;
+}
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+.btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: var(--text-2);
+  transition: background 0.2s, color 0.2s;
+}
+.btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--text-1);
+}
+.btn.on {
+  color: var(--blue);
+}
+.btn.open {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--gold);
+}
+.btn.play {
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--hairline-strong);
+  color: var(--gold);
+}
+.readout {
+  min-width: 228px;
+  text-align: center;
+}
+.date {
+  font-size: 17.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--text-1);
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.sub {
+  margin-top: 3px;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  margin: 0 6px;
+}
+.rate {
+  color: var(--gold);
+}
+.rate.rev {
+  color: var(--blue);
+}
+.rate.paused {
+  opacity: 0.5;
+}
+@media (max-width: 720px) {
+  .timebar {
+    left: var(--gutter);
+    right: var(--gutter);
+    transform: none;
+    gap: 6px;
+    padding: 8px 10px;
+    justify-content: space-between;
+  }
+  .readout {
+    min-width: 0;
+  }
+  .date {
+    font-size: 14px;
+  }
+  .btn {
+    width: 30px;
+    height: 30px;
+  }
+}
+</style>

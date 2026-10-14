@@ -1,0 +1,39 @@
+:root {
+  /* encre et papier */
+  --ink-0: #030409;
+  --ink-1: #07090f;
+  --ink-2: #0c0f18;
+  --glass: rgba(10, 13, 22, 0.58);
+  --glass-strong: rgba(9, 11, 19, 0.82);
+  --hairline: rgba(226, 214, 186, 0.12);
+  --hairline-strong: rgba(226, 214, 186, 0.22);
+
+  /* texte */
+  --text-1: #f1ebdf;
+  --text-2: rgba(241, 235, 223, 0.72);
+  --text-3: rgba(241, 235, 223, 0.48);
+  --text-4: rgba(241, 235, 223, 0.3);
+
+  /* accent or pâle */
+  --gold: #d8b673;
+  --gold-soft: rgba(216, 182, 115, 0.18);
+  --gold-glow: rgba(216, 182, 115, 0.45);
+  --blue: #8fb6e8;
+
+  /* typographie */
+  --font-display: 'Nunito Variable', Nunito, 'Avenir Next', system-ui, sans-serif;
+  --font-ui: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --radius: 14px;
+  --radius-sm: 9px;
+  --blur: blur(18px) saturate(1.25);
+  --shadow: 0 18px 50px -18px rgba(0, 0, 0, 0.8), 0 2px 10px -4px rgba(0, 0, 0, 0.6);
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --gutter: 20px;
+}
+
+@media (max-width: 720px) {
+  :root {
+    --gutter: 12px;
+  }
+}

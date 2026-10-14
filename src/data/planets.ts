@@ -1,0 +1,393 @@
+import type { BodyDef, RingBand } from './types'
+
+// Données physiques : NASA Planetary Fact Sheets, IAU WGCCRE 2015, JPL SSD.
+
+const uranusRings: RingBand[] = [
+  { r0: 41837 - 1, r1: 41837 + 1, opacity: 0.35, color: [0.62, 0.6, 0.58] }, // 6
+  { r0: 42234 - 1, r1: 42234 + 1, opacity: 0.35, color: [0.62, 0.6, 0.58] }, // 5
+  { r0: 42571 - 1, r1: 42571 + 1, opacity: 0.4, color: [0.62, 0.6, 0.58] }, // 4
+  { r0: 44718 - 5, r1: 44718 + 5, opacity: 0.55, color: [0.6, 0.58, 0.56] }, // α
+  { r0: 45661 - 4, r1: 45661 + 4, opacity: 0.5, color: [0.6, 0.58, 0.56] }, // β
+  { r0: 47176 - 1, r1: 47176 + 1, opacity: 0.35, color: [0.6, 0.58, 0.56] }, // η
+  { r0: 47627 - 2, r1: 47627 + 2, opacity: 0.55, color: [0.6, 0.58, 0.56] }, // γ
+  { r0: 48300 - 3, r1: 48300 + 3, opacity: 0.55, color: [0.6, 0.58, 0.56] }, // δ
+  { r0: 50023 - 1, r1: 50023 + 1, opacity: 0.25, color: [0.6, 0.58, 0.56] }, // λ
+  { r0: 51149 - 30, r1: 51149 + 30, opacity: 0.85, color: [0.66, 0.64, 0.6] }, // ε
+  { r0: 66100, r1: 69900, opacity: 0.04, color: [0.75, 0.62, 0.55] }, // ν (poussières rougeâtres)
+  { r0: 86000, r1: 103000, opacity: 0.03, color: [0.55, 0.7, 0.95] }, // μ (bleu)
+]
+
+const neptuneRings: RingBand[] = [
+  { r0: 40900, r1: 42900, opacity: 0.05, color: [0.7, 0.62, 0.55] }, // Galle
+  { r0: 53200 - 50, r1: 53200 + 50, opacity: 0.22, color: [0.7, 0.62, 0.55] }, // Le Verrier
+  { r0: 53200, r1: 57200, opacity: 0.025, color: [0.7, 0.62, 0.55] }, // Lassell
+  { r0: 57200 - 50, r1: 57200 + 50, opacity: 0.1, color: [0.7, 0.62, 0.55] }, // Arago
+  { r0: 62932 - 25, r1: 62932 + 25, opacity: 0.28, color: [0.72, 0.64, 0.56] }, // Adams (arcs)
+]
+
+const jupiterRings: RingBand[] = [
+  { r0: 92000, r1: 122500, opacity: 0.025, color: [0.75, 0.62, 0.5] }, // halo
+  { r0: 122500, r1: 129000, opacity: 0.09, color: [0.8, 0.66, 0.52] }, // anneau principal
+  { r0: 129000, r1: 182000, opacity: 0.015, color: [0.78, 0.65, 0.52] }, // gossamer d'Amalthée
+  { r0: 129000, r1: 226000, opacity: 0.008, color: [0.78, 0.65, 0.52] }, // gossamer de Thébé
+]
+
+
+export const SUN: BodyDef = {
+  id: 'sun',
+  kind: 'star',
+  name: { fr: 'Soleil', en: 'Sun' },
+  parent: null,
+  radiusKm: 695_700,
+  major: true,
+  priority: 0,
+  color: '#ffd27a',
+  ephem: { type: 'sun' },
+  rotation: { type: 'ae', body: 'Sun' },
+  surface: { model: 'rock', map: 'sun' },
+  info: {
+    massKg: 1.989e30,
+    gravity: 274,
+    escapeKmS: 617.7,
+    rotationH: 609.12,
+    tempK: 5772,
+    density: 1.408,
+    atmosphere: [['H', 73.5], ['He', 24.9], ['O, C, Fe…', 1.6]],
+  },
+}
+
+export const PLANETS: BodyDef[] = [
+  {
+    id: 'mercury',
+    kind: 'planet',
+    name: { fr: 'Mercure', en: 'Mercury' },
+    parent: 'sun',
+    radiusKm: 2439.7,
+    major: true,
+    priority: 1,
+    color: '#b9aea3',
+    ephem: { type: 'ae-planet', body: 'Mercury' },
+    rotation: { type: 'ae', body: 'Mercury' },
+    surface: { model: 'rock', map: 'mercury', bump: 1.4 },
+    info: {
+      massKg: 3.301e23, gravity: 3.7, escapeKmS: 4.25, rotationH: 1407.6, orbitalPeriodD: 87.969, semiMajorKm: 57.909e6,
+      eccentricity: 0.2056, inclinationDeg: 7.0, axialTiltDeg: 0.034, tempRangeK: [100, 700], tempK: 440, density: 5.429,
+      atmosphere: [['O₂', 42], ['Na', 29], ['H₂', 22], ['He', 6], ['K', 0.5]], pressureBar: 5e-15,
+      discovery: { year: 'Antiquité', by: '—' },
+    },
+  },
+  {
+    id: 'venus',
+    kind: 'planet',
+    name: { fr: 'Vénus', en: 'Venus' },
+    parent: 'sun',
+    radiusKm: 6051.8,
+    major: true,
+    priority: 1,
+    color: '#e8cf9f',
+    ephem: { type: 'ae-planet', body: 'Venus' },
+    rotation: { type: 'ae', body: 'Venus' },
+    surface: { model: 'cloud', map: 'venus_atmosphere' },
+    atmosphere: { rayleigh: [0.9, 0.75, 0.45], mie: 0.6, mieG: 0.7, thickness: 0.045, intensity: 1.3, haze: [0.95, 0.85, 0.6], hazeStrength: 0.35 },
+    info: {
+      massKg: 4.8673e24, gravity: 8.87, escapeKmS: 10.36, rotationH: -5832.5, orbitalPeriodD: 224.701, semiMajorKm: 108.21e6,
+      eccentricity: 0.0068, inclinationDeg: 3.39, axialTiltDeg: 177.36, tempK: 737, density: 5.243,
+      atmosphere: [['CO₂', 96.5], ['N₂', 3.5]], pressureBar: 92,
+      discovery: { year: 'Antiquité', by: '—' },
+    },
+  },
+  {
+    id: 'earth',
+    kind: 'planet',
+    name: { fr: 'Terre', en: 'Earth' },
+    parent: 'sun',
+    radiusKm: 6371,
+    radii: [6378.137, 6356.752, 6378.137],
+    major: true,
+    priority: 1,
+    color: '#7fb0e0',
+    ephem: { type: 'ae-planet', body: 'Earth' },
+    rotation: { type: 'ae', body: 'Earth' },
+    surface: { model: 'rock', map: 'earth' },
+    atmosphere: { rayleigh: [0.18, 0.42, 1.0], mie: 0.12, mieG: 0.76, thickness: 0.028, intensity: 1.25 },
+    info: {
+      massKg: 5.9722e24, gravity: 9.81, escapeKmS: 11.19, rotationH: 23.9345, orbitalPeriodD: 365.256, semiMajorKm: 149.598e6,
+      eccentricity: 0.0167, inclinationDeg: 0, axialTiltDeg: 23.44, tempK: 288, tempRangeK: [184, 330], density: 5.513,
+      atmosphere: [['N₂', 78.08], ['O₂', 20.95], ['Ar', 0.93], ['CO₂', 0.04]], pressureBar: 1.014,
+    },
+  },
+  {
+    id: 'mars',
+    kind: 'planet',
+    name: { fr: 'Mars', en: 'Mars' },
+    parent: 'sun',
+    radiusKm: 3389.5,
+    radii: [3396.2, 3376.2, 3396.2],
+    major: true,
+    priority: 1,
+    color: '#e08a64',
+    ephem: { type: 'ae-planet', body: 'Mars' },
+    rotation: { type: 'ae', body: 'Mars' },
+    surface: { model: 'rock', map: 'mars', bump: 1.0 },
+    atmosphere: { rayleigh: [0.95, 0.62, 0.42], mie: 0.25, mieG: 0.65, thickness: 0.018, intensity: 0.75 },
+    info: {
+      massKg: 6.4171e23, gravity: 3.71, escapeKmS: 5.03, rotationH: 24.6229, orbitalPeriodD: 686.98, semiMajorKm: 227.956e6,
+      eccentricity: 0.0934, inclinationDeg: 1.85, axialTiltDeg: 25.19, tempK: 210, tempRangeK: [130, 308], density: 3.934,
+      atmosphere: [['CO₂', 95.3], ['N₂', 2.6], ['Ar', 1.9], ['O₂', 0.17]], pressureBar: 0.006,
+      discovery: { year: 'Antiquité', by: '—' },
+    },
+  },
+  {
+    id: 'jupiter',
+    kind: 'planet',
+    name: { fr: 'Jupiter', en: 'Jupiter' },
+    parent: 'sun',
+    radiusKm: 69911,
+    radii: [71492, 66854, 71492],
+    major: true,
+    priority: 1,
+    color: '#d9b38c',
+    ephem: { type: 'ae-planet', body: 'Jupiter' },
+    rotation: { type: 'ae', body: 'Jupiter' },
+    surface: { model: 'gas', map: 'jupiter' },
+    atmosphere: { rayleigh: [0.5, 0.42, 0.3], mie: 0.15, mieG: 0.6, thickness: 0.012, intensity: 0.35 },
+    rings: { inner: 92000, outer: 226000, bands: jupiterRings, brightness: 1.0 },
+    info: {
+      massKg: 1.89813e27, gravity: 24.79, escapeKmS: 59.5, rotationH: 9.925, orbitalPeriodD: 4332.59, semiMajorKm: 778.479e6,
+      eccentricity: 0.0489, inclinationDeg: 1.304, axialTiltDeg: 3.13, tempK: 165, density: 1.326,
+      atmosphere: [['H₂', 89.8], ['He', 10.2], ['CH₄', 0.3]],
+      discovery: { year: 'Antiquité', by: '—' },
+    },
+  },
+  {
+    id: 'saturn',
+    kind: 'planet',
+    name: { fr: 'Saturne', en: 'Saturn' },
+    parent: 'sun',
+    radiusKm: 58232,
+    radii: [60268, 54364, 60268],
+    major: true,
+    priority: 1,
+    color: '#e6d1a0',
+    ephem: { type: 'ae-planet', body: 'Saturn' },
+    rotation: { type: 'ae', body: 'Saturn' },
+    surface: { model: 'gas', map: 'saturn' },
+    atmosphere: { rayleigh: [0.55, 0.45, 0.3], mie: 0.15, mieG: 0.6, thickness: 0.012, intensity: 0.3 },
+    rings: { inner: 71500, outer: 140100, map: 'saturn_ring', brightness: 1.45 },
+    info: {
+      massKg: 5.6834e26, gravity: 10.44, escapeKmS: 35.5, rotationH: 10.656, orbitalPeriodD: 10759.22, semiMajorKm: 1432.041e6,
+      eccentricity: 0.0565, inclinationDeg: 2.485, axialTiltDeg: 26.73, tempK: 134, density: 0.687,
+      atmosphere: [['H₂', 96.3], ['He', 3.25], ['CH₄', 0.45]],
+      discovery: { year: 'Antiquité', by: '—' },
+    },
+  },
+  {
+    id: 'uranus',
+    kind: 'planet',
+    name: { fr: 'Uranus', en: 'Uranus' },
+    parent: 'sun',
+    radiusKm: 25362,
+    radii: [25559, 24973, 25559],
+    major: true,
+    priority: 1,
+    color: '#9fd6db',
+    ephem: { type: 'ae-planet', body: 'Uranus' },
+    rotation: { type: 'ae', body: 'Uranus' },
+    surface: { model: 'gas', map: 'uranus' },
+    atmosphere: { rayleigh: [0.35, 0.75, 0.85], mie: 0.15, mieG: 0.6, thickness: 0.02, intensity: 0.7 },
+    rings: { inner: 38000, outer: 103000, bands: uranusRings, brightness: 1.0 },
+    info: {
+      massKg: 8.681e25, gravity: 8.87, escapeKmS: 21.3, rotationH: -17.24, orbitalPeriodD: 30685.4, semiMajorKm: 2867.043e6,
+      eccentricity: 0.0457, inclinationDeg: 0.772, axialTiltDeg: 97.77, tempK: 76, density: 1.27,
+      atmosphere: [['H₂', 82.5], ['He', 15.2], ['CH₄', 2.3]],
+      discovery: { year: 1781, by: 'William Herschel' },
+    },
+  },
+  {
+    id: 'neptune',
+    kind: 'planet',
+    name: { fr: 'Neptune', en: 'Neptune' },
+    parent: 'sun',
+    radiusKm: 24622,
+    radii: [24764, 24341, 24764],
+    major: true,
+    priority: 1,
+    color: '#7d9be6',
+    ephem: { type: 'ae-planet', body: 'Neptune' },
+    rotation: { type: 'ae', body: 'Neptune' },
+    surface: { model: 'gas', map: 'neptune' },
+    atmosphere: { rayleigh: [0.25, 0.48, 1.0], mie: 0.15, mieG: 0.6, thickness: 0.02, intensity: 0.75 },
+    rings: { inner: 40000, outer: 63500, bands: neptuneRings, arcs: true, brightness: 1.0 },
+    info: {
+      massKg: 1.02413e26, gravity: 11.15, escapeKmS: 23.5, rotationH: 16.11, orbitalPeriodD: 60189, semiMajorKm: 4514.953e6,
+      eccentricity: 0.0113, inclinationDeg: 1.77, axialTiltDeg: 28.32, tempK: 72, density: 1.638,
+      atmosphere: [['H₂', 80], ['He', 19], ['CH₄', 1.5]],
+      discovery: { year: 1846, by: 'U. Le Verrier, J. G. Galle' },
+    },
+  },
+]
+
+/** Planètes naines, astéroïdes et objets transneptuniens notables (hors orbites, complétées depuis SBDB). */
+export const DWARFS_AND_MINOR: Omit<BodyDef, 'ephem'>[] = [
+  {
+    id: 'pluto',
+    kind: 'dwarf',
+    name: { fr: 'Pluton', en: 'Pluto' },
+    parent: 'sun',
+    radiusKm: 1188.3,
+    major: true,
+    priority: 2,
+    color: '#c9a98c',
+    rotation: { type: 'ae', body: 'Pluto' },
+    surface: { model: 'ice', map: 'pluto', bump: 0.6 },
+    atmosphere: { rayleigh: [0.3, 0.55, 1.0], mie: 0.05, mieG: 0.5, thickness: 0.05, intensity: 0.35 },
+    info: {
+      massKg: 1.303e22, gravity: 0.62, escapeKmS: 1.21, rotationH: -153.29, orbitalPeriodD: 90560, semiMajorKm: 5906.38e6,
+      eccentricity: 0.2488, inclinationDeg: 17.16, axialTiltDeg: 122.53, tempK: 44, density: 1.854,
+      atmosphere: [['N₂', 99], ['CH₄', 0.5], ['CO', 0.05]], pressureBar: 1e-5,
+      discovery: { year: 1930, by: 'Clyde Tombaugh' },
+    },
+  },
+  {
+    id: 'ceres',
+    kind: 'dwarf',
+    name: { fr: 'Cérès', en: 'Ceres' },
+    parent: 'sun',
+    radiusKm: 469.7,
+    radii: [487.3, 446, 487.3],
+    major: true,
+    priority: 2,
+    color: '#a9a39b',
+    rotation: { type: 'iau', ra: 291.418, dec: 66.764, W0: 170.65, Wd: 952.1532635 },
+    surface: { model: 'rock', map: 'ceres', bump: 1.2 },
+    info: {
+      massKg: 9.3835e20, gravity: 0.28, escapeKmS: 0.51, rotationH: 9.074, tempK: 168, density: 2.162, axialTiltDeg: 4,
+      discovery: { year: 1801, by: 'Giuseppe Piazzi' },
+    },
+  },
+  {
+    id: 'eris',
+    kind: 'dwarf',
+    name: { fr: 'Éris', en: 'Eris' },
+    parent: 'sun',
+    radiusKm: 1163,
+    major: true,
+    priority: 2,
+    color: '#d6d2cc',
+    rotation: { type: 'iau', ra: 135, dec: -25, W0: 0, Wd: 360 / 15.786 },
+    surface: { model: 'ice', map: 'eris', bump: 0.4 },
+    info: {
+      massKg: 1.6466e22, gravity: 0.82, escapeKmS: 1.38, rotationH: 378.9, tempK: 42, tempRangeK: [30, 56], density: 2.43,
+      discovery: { year: 2005, by: 'M. Brown, C. Trujillo, D. Rabinowitz' },
+    },
+  },
+  {
+    id: 'haumea',
+    kind: 'dwarf',
+    name: { fr: 'Hauméa', en: 'Haumea' },
+    parent: 'sun',
+    radiusKm: 798,
+    radii: [1161, 513, 852],
+    major: true,
+    priority: 2,
+    color: '#c8c0b8',
+    rotation: { type: 'iau', ra: 285.1, dec: -10.6, W0: 0, Wd: (360 * 24) / 3.9155 },
+    surface: { model: 'ice', map: 'haumea', bump: 0.4 },
+    rings: {
+      inner: 2252,
+      outer: 2322,
+      bands: [{ r0: 2252, r1: 2322, opacity: 0.5, color: [0.75, 0.72, 0.68] }],
+      brightness: 1.0,
+    },
+    info: {
+      massKg: 4.006e21, gravity: 0.4, escapeKmS: 0.84, rotationH: 3.9155, tempK: 50, density: 2.018,
+      discovery: { year: 2004, by: 'M. Brown et al. / J. L. Ortiz et al.' },
+    },
+  },
+  {
+    id: 'makemake',
+    kind: 'dwarf',
+    name: { fr: 'Makémaké', en: 'Makemake' },
+    parent: 'sun',
+    radiusKm: 715,
+    radii: [739, 702, 739],
+    major: true,
+    priority: 2,
+    color: '#d8a582',
+    rotation: { type: 'iau', ra: 0, dec: 60, W0: 0, Wd: (360 * 24) / 22.83 },
+    surface: { model: 'ice', map: 'makemake', bump: 0.4 },
+    info: {
+      massKg: 3.1e21, gravity: 0.57, escapeKmS: 0.91, rotationH: 22.83, tempK: 40, density: 1.9,
+      atmosphere: [['CH₄ (glace)', 100]],
+      discovery: { year: 2005, by: 'M. Brown, C. Trujillo, D. Rabinowitz' },
+    },
+  },
+  {
+    id: 'vesta',
+    kind: 'asteroid',
+    name: { fr: 'Vesta', en: 'Vesta' },
+    parent: 'sun',
+    radiusKm: 262.7,
+    radii: [286.3, 223.2, 278.6],
+    major: true,
+    priority: 3,
+    color: '#b8b0a4',
+    rotation: { type: 'iau', ra: 309.031, dec: 42.235, W0: 285.39, Wd: 1617.3329428 },
+    surface: { model: 'rock', map: 'vesta', bump: 1.4, shape: 'potato', seed: 4 },
+    info: { massKg: 2.59e20, gravity: 0.25, escapeKmS: 0.36, rotationH: 5.342, density: 3.456, discovery: { year: 1807, by: 'Heinrich Olbers' } },
+  },
+  {
+    id: 'pallas',
+    kind: 'asteroid',
+    name: { fr: 'Pallas', en: 'Pallas' },
+    parent: 'sun',
+    radiusKm: 256,
+    radii: [284, 224, 263],
+    major: true,
+    priority: 3,
+    color: '#a8a6a2',
+    rotation: { type: 'iau', ra: 33, dec: -3, W0: 0, Wd: (360 * 24) / 7.8132 },
+    surface: { model: 'rock', procedural: 'rock', shape: 'potato', seed: 2, tint: [0.62, 0.62, 0.62] },
+    info: { massKg: 2.04e20, gravity: 0.21, rotationH: 7.8132, density: 2.92, discovery: { year: 1802, by: 'Heinrich Olbers' } },
+  },
+  {
+    id: 'hygiea',
+    kind: 'asteroid',
+    name: { fr: 'Hygie', en: 'Hygiea' },
+    parent: 'sun',
+    radiusKm: 217,
+    major: true,
+    priority: 3,
+    color: '#9c9890',
+    rotation: { type: 'iau', ra: 115, dec: -30, W0: 0, Wd: (360 * 24) / 13.83 },
+    surface: { model: 'rock', procedural: 'rock-dark', seed: 10 },
+    info: { massKg: 8.74e19, gravity: 0.12, rotationH: 13.83, density: 2.06, discovery: { year: 1849, by: 'Annibale de Gasparis' } },
+  },
+  {
+    id: 'arrokoth',
+    kind: 'kbo',
+    name: { fr: 'Arrokoth', en: 'Arrokoth' },
+    parent: 'sun',
+    radiusKm: 9,
+    radii: [18, 5, 10],
+    major: true,
+    priority: 4,
+    color: '#c48a6a',
+    rotation: { type: 'iau', ra: 317.5, dec: -24.9, W0: 0, Wd: (360 * 24) / 15.92 },
+    surface: { model: 'rock', procedural: 'rock-red', shape: 'contact-binary', seed: 7, tint: [0.78, 0.5, 0.38] },
+    info: { rotationH: 15.92, density: 0.24, discovery: { year: 2014, by: 'Équipe New Horizons (Hubble)' } },
+  },
+  {
+    id: 'sedna',
+    kind: 'kbo',
+    name: { fr: 'Sedna', en: 'Sedna' },
+    parent: 'sun',
+    radiusKm: 500,
+    major: true,
+    priority: 3,
+    color: '#c8644a',
+    rotation: { type: 'iau', ra: 0, dec: 80, W0: 0, Wd: (360 * 24) / 10.27 },
+    surface: { model: 'rock', procedural: 'rock-red', seed: 9, tint: [0.85, 0.42, 0.3] },
+    info: { rotationH: 10.27, tempK: 12, discovery: { year: 2003, by: 'M. Brown, C. Trujillo, D. Rabinowitz' } },
+  },
+]

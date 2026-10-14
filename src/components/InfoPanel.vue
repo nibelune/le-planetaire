@@ -1,0 +1,398 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { EARTH_EQ_RADIUS_KM, EARTH_RADIUS_KM } from '../astro/constants'
+import { meanMotion } from '../astro/kepler'
+import { dateFromJd } from '../astro/time'
+import { BODY_BY_ID } from '../data/catalog'
+import { tr } from '../i18n'
+import { app, engineRef } from '../state/app'
+import { category, description } from '../ui/bodyInfo'
+import { distanceKm, duration, formatDate, lightTime, num, periodDays, sci, sig, temperature } from '../ui/format'
+import BodyGlyph from './BodyGlyph.vue'
+import Icon from './Icon.vue'
+
+const def = computed(() => (app.selectedId ? BODY_BY_ID.get(app.selectedId) ?? null : null))
+
+interface Row {
+  k: string
+  v: string
+  live?: boolean
+}
+
+const live = computed(() => {
+  void app.jd
+  const d = def.value
+  const e = engineRef.value
+  if (!d || !e) return null
+  const n = e.node(d.id)
+  if (!n) return null
+  // satellites artificiels : altitude et vitesse par rapport à la Terre
+  const sat = d.kind === 'satellite'
+  return {
+    valid: n.valid,
+    sun: n.valid && d.kind !== 'star' && !sat ? n.helio.length() : null,
+    earth: d.id !== 'earth' && !sat ? e.earthDistanceKm(d.id) : null,
+    speed: d.kind === 'spacecraft' || d.kind === 'comet' ? speedOf(d.id) : null,
+    altitude: sat && n.valid ? n.rel.length() - EARTH_RADIUS_KM : null,
+    orbitalSpeed: sat && n.valid ? n.vel.length() / 86400 : null,
+  }
+})
+
+function speedOf(id: string): number | null {
+  const e = engineRef.value
+  const n = e?.node(id)
+  if (!e || !n || !n.valid) return null
+  if (n.kind === 'comet') return n.vel.length() / 86400
+  const tr0 = e.universe.tracks
+  if (!tr0) return null
+  const a = n.helio.clone()
+  const b = n.helio.clone()
+  if (!tr0.position(id, app.jd + 0.05, b) || !tr0.position(id, app.jd - 0.05, a)) return null
+  return b.distanceTo(a) / (0.1 * 86400)
+}
+
+const rows = computed<Row[]>(() => {
+  const d = def.value
+  if (!d) return []
+  const L = app.lang
+  const t = tr.value.data
+  const i = d.info
+  const out: Row[] = []
+  const lv = live.value
+  if (d.kind !== 'spacecraft' && d.kind !== 'satellite') {
+    const r = d.radii
+    const triaxial = r && r[0] !== r[2]
+    const oblate = r && r[0] === r[2] && r[0] !== r[1]
+    const fmt = (x: number) => num(L, 2 * x, x < 50 ? 1 : 0)
+    out.push({
+      k: t.diameter,
+      v: triaxial
+        ? `${[r![0], r![2], r![1]].map(fmt).join(' × ')} km`
+        : oblate
+          ? `${fmt(r![0])} km · ${L === 'fr' ? 'polaire' : 'polar'} ${fmt(r![1])} km`
+          : `${fmt(d.radiusKm)} km${d.radiusEstimated ? ` (${t.estimated})` : ''}`,
+    })
+  }
+  if (i.massKg) out.push({ k: t.mass, v: sci(L, i.massKg, 'kg') })
+  if (i.density) out.push({ k: t.density, v: `${num(L, i.density, 2)} g/cm³` })
+  if (i.gravity && i.gravity > 0.005) out.push({ k: t.gravity, v: `${sig(L, i.gravity, 3)} m/s²` })
+  if (i.escapeKmS && i.escapeKmS > 0.005) out.push({ k: t.escape, v: `${sig(L, i.escapeKmS, 3)} km/s` })
+  if (i.rotationH) out.push({ k: t.rotation, v: duration(L, i.rotationH) })
+  else if (d.rotation.type === 'synchronous' && i.orbitalPeriodD) out.push({ k: t.rotation, v: `${periodDays(L, i.orbitalPeriodD)} · ${L === 'fr' ? 'synchrone' : 'synchronous'}` })
+  if (i.axialTiltDeg !== undefined) out.push({ k: t.tilt, v: `${num(L, i.axialTiltDeg, 2)}°` })
+  if (i.orbitalPeriodD) out.push({ k: t.period, v: periodDays(L, i.orbitalPeriodD) })
+  if (d.kind === 'satellite' && i.semiMajorKm) {
+    const e = i.eccentricity ?? 0
+    out.push({ k: t.perigee, v: `${num(L, i.semiMajorKm * (1 - e) - EARTH_EQ_RADIUS_KM, 0)} km` })
+    out.push({ k: t.apogee, v: `${num(L, i.semiMajorKm * (1 + e) - EARTH_EQ_RADIUS_KM, 0)} km` })
+  } else if (i.semiMajorKm) out.push({ k: t.semiMajor, v: d.kind === 'moon' ? `${num(L, i.semiMajorKm, 0)} km` : distanceKm(L, i.semiMajorKm) })
+  if (i.eccentricity !== undefined) out.push({ k: t.eccentricity, v: num(L, i.eccentricity, 4) })
+  if (i.inclinationDeg !== undefined) out.push({ k: t.inclination, v: `${num(L, i.inclinationDeg, 2)}°${d.retrograde ? ` · ${t.retrograde}` : ''}` })
+  if (d.kind === 'comet' && d.ephem.type === 'kepler') {
+    const o = d.ephem.orbit
+    out.push({ k: t.perihelion, v: distanceKm(L, o.q) })
+    if (o.e < 1) {
+      const P = (2 * Math.PI) / meanMotion(o)
+      let tp = o.tp
+      const k = Math.ceil((app.jd - tp) / P)
+      tp += k * P
+      out.push({ k: t.nextPerihelion, v: formatDate(L, dateFromJd(tp), false) })
+    } else {
+      out.push({ k: t.nextPerihelion, v: formatDate(L, dateFromJd(o.tp), false) })
+    }
+  }
+  if (i.tempK) out.push({ k: d.kind === 'star' ? t.surfaceTemp : t.temperature, v: temperature(L, i.tempK) })
+  if (i.pressureBar) out.push({ k: t.pressure, v: i.pressureBar < 1e-3 ? sci(L, i.pressureBar, 'bar') : `${sig(L, i.pressureBar, 3)} bar` })
+  if (d.moonCount) out.push({ k: t.moons, v: num(L, d.moonCount) })
+  if (i.launch) out.push({ k: t.launch, v: formatDate(L, new Date(i.launch + 'T00:00:00Z'), false) })
+  if (i.agency) out.push({ k: t.agency, v: i.agency })
+  if (lv?.sun) out.push({ k: t.distSun, v: distanceKm(L, lv.sun), live: true })
+  if (lv?.earth) {
+    out.push({ k: t.distEarth, v: distanceKm(L, lv.earth), live: true })
+    if (lv.earth > 2e6) out.push({ k: t.lightTime, v: lightTime(L, lv.earth), live: true })
+  }
+  if (lv?.speed) out.push({ k: t.speed, v: `${num(L, lv.speed, 1)} km/s`, live: true })
+  if (lv?.altitude != null) out.push({ k: t.altitude, v: `${num(L, lv.altitude, 0)} km`, live: true })
+  if (lv?.orbitalSpeed) out.push({ k: t.orbitalSpeed, v: `${num(L, lv.orbitalSpeed, 2)} km/s`, live: true })
+  if (i.discovery && (i.discovery.year || i.discovery.by)) {
+    const y = i.discovery.year === 'Antiquité' ? tr.value.antiquity : i.discovery.year
+    out.push({ k: t.discovery, v: [y, i.discovery.by].filter((x) => x && x !== '—').join(' · ') })
+  }
+  return out
+})
+
+const atmosphere = computed(() => {
+  const a = def.value?.info.atmosphere
+  if (!a) return null
+  const total = a.reduce((s, [, p]) => s + p, 0)
+  return a.map(([g, p], k) => ({ g, p, w: (p / total) * 100, hue: k }))
+})
+
+const desc = computed(() => (def.value ? description(def.value, app.lang) : null))
+const cat = computed(() => (def.value ? category(def.value, app.lang) : ''))
+const parent = computed(() => (def.value?.parent && def.value.parent !== 'sun' ? BODY_BY_ID.get(def.value.parent) : null))
+const outOfRange = computed(() => {
+  const d = def.value
+  if (!live.value || live.value.valid || !d) return null
+  if (d.kind === 'satellite') return app.jd < (d.validFrom ?? -Infinity) ? tr.value.notLaunched : tr.value.beyondElements
+  return tr.value.outOfRange
+})
+
+function focus() {
+  if (def.value) engineRef.value?.focus(def.value.id)
+}
+function close() {
+  engineRef.value?.select(null)
+}
+function goParent() {
+  if (parent.value) engineRef.value?.focus(parent.value.id)
+}
+</script>
+
+<template>
+  <Transition name="slide">
+    <aside v-if="def" :key="def.id" class="info glass" data-ui-block data-panel="info" :aria-label="def.name[app.lang]">
+      <header>
+        <div class="eyebrow cat">{{ cat }}</div>
+        <h2 class="display title">{{ def.name[app.lang] }}</h2>
+        <div v-if="def.designation && def.kind !== 'moon'" class="desig">{{ def.designation }}</div>
+        <button v-if="parent" class="parent" @click="goParent">↖ {{ parent.name[app.lang] }}</button>
+        <div class="actions">
+          <button class="icon-btn" :title="tr.focus" :aria-label="tr.focus" @click="focus"><Icon name="target" :size="17" /></button>
+          <button class="icon-btn" :title="tr.close" :aria-label="tr.close" @click="close"><Icon name="close" :size="17" /></button>
+        </div>
+      </header>
+
+      <div class="scroll content">
+        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite'" :def="def" />
+        <p v-if="desc" class="desc display">{{ desc }}</p>
+        <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
+
+        <dl class="grid">
+          <template v-for="r in rows" :key="r.k">
+            <dt>{{ r.k }}</dt>
+            <dd :class="{ live: r.live }">{{ r.v }}</dd>
+          </template>
+        </dl>
+
+        <div v-if="atmosphere" class="atmo">
+          <div class="eyebrow">{{ def.kind === 'star' ? tr.data.composition : tr.data.atmosphere }}</div>
+          <div class="bar">
+            <span v-for="a in atmosphere" :key="a.g" :style="{ width: a.w + '%', '--h': a.hue }" :title="`${a.g} ${a.p} %`" />
+          </div>
+          <ul class="legend">
+            <li v-for="a in atmosphere" :key="a.g"><i :style="{ '--h': a.hue }" />{{ a.g }} <span>{{ num(app.lang, a.p, a.p < 1 ? 2 : 1) }} %</span></li>
+          </ul>
+        </div>
+      </div>
+    </aside>
+  </Transition>
+</template>
+
+<style scoped>
+.info {
+  position: absolute;
+  right: var(--gutter);
+  top: 84px;
+  bottom: 112px;
+  width: 340px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  z-index: 10;
+}
+header {
+  position: relative;
+  padding: 20px 22px 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.cat {
+  color: var(--gold);
+  opacity: 0.9;
+  padding-right: 64px;
+  line-height: 1.5;
+}
+.title {
+  margin: 6px 0 0;
+  font-size: 31px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.005em;
+  color: var(--text-1);
+}
+.desig {
+  margin-top: 4px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.parent {
+  margin-top: 8px;
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-3);
+}
+.parent:hover {
+  color: var(--gold);
+}
+.actions {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  gap: 2px;
+}
+.icon-btn {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  color: var(--text-2);
+  transition: background 0.2s, color 0.2s;
+}
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--gold);
+}
+.content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 24px;
+}
+.desc {
+  font-size: 14.5px;
+  line-height: 1.62;
+  color: var(--text-2);
+  margin: 16px 0 18px;
+  font-weight: 400;
+}
+/* lettrine sur deux lignes : sommet aligné sur les capitales de la première ligne,
+   base sur la ligne de base de la seconde */
+.desc::first-letter {
+  -webkit-initial-letter: 2;
+  initial-letter: 2;
+  font-weight: 800;
+  color: var(--gold);
+  margin-right: 0.3em;
+}
+/* repli (Firefox) : hauteur de capitale = interligne + hauteur de capitale du texte
+   (Nunito : capitale 0,705 em ; 1,62 × 14,5 px + 0,705 × 14,5 px ≈ 33,7 px → 3,3 em) */
+@supports not ((initial-letter: 2) or (-webkit-initial-letter: 2)) {
+  .desc::first-letter {
+    float: left;
+    font-size: 3.3em;
+    line-height: 0.78;
+    margin: 0.12em 0.1em 0 0;
+  }
+}
+.warn {
+  font-size: 12px;
+  color: #e6a98c;
+  margin: 0 0 12px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  margin: 0;
+  border-top: 1px solid var(--hairline);
+}
+dt,
+dd {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 12px;
+}
+dt {
+  color: var(--text-3);
+  padding-right: 12px;
+}
+dd {
+  margin: 0;
+  text-align: right;
+  color: var(--text-1);
+  font-variant-numeric: tabular-nums;
+}
+dd.live {
+  color: #f3dcae;
+}
+dd.live::before {
+  content: '';
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
+  margin-right: 7px;
+  vertical-align: 1px;
+  animation: pulse 2.4s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.atmo {
+  margin-top: 20px;
+}
+.bar {
+  display: flex;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  margin: 10px 0;
+  gap: 1px;
+}
+.bar span,
+.legend i {
+  background: hsl(calc(38 + var(--h) * 55), calc(55% - var(--h) * 6%), calc(66% - var(--h) * 7%));
+}
+.legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.legend i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.legend span {
+  color: var(--text-3);
+  margin-left: 2px;
+}
+.slide-enter-active,
+.slide-leave-active {
+  transition: transform 0.55s var(--ease), opacity 0.45s var(--ease);
+}
+.slide-enter-from,
+.slide-leave-to {
+  transform: translateX(30px);
+  opacity: 0;
+}
+@media (max-width: 720px) {
+  .info {
+    top: auto;
+    left: var(--gutter);
+    right: var(--gutter);
+    bottom: 84px;
+    width: auto;
+    max-height: 46vh;
+    background: var(--glass-strong);
+  }
+  .title {
+    font-size: 25px;
+  }
+  .slide-enter-from,
+  .slide-leave-to {
+    transform: translateY(30px);
+  }
+}
+</style>

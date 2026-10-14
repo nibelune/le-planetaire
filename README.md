@@ -1,0 +1,103 @@
+# Solar Trek — Atlas du système solaire
+
+Atlas 3D interactif du système solaire (Vue 3 + three.js) : le Soleil, les huit planètes, **463 satellites** (les 459 recensés par le JPL, plus les 4 des planètes naines Éris, Hauméa et Makémaké), les planètes naines, des astéroïdes et objets transneptuniens notables, neuf comètes célèbres, onze sondes spatiales, le télescope James Webb autour du point L2 et **les satellites artificiels** (douze satellites remarquables, plus les quelque 16 700 satellites actifs) — aux **positions réelles**, pour toute date entre 1800 et 2200.
+
+## Démarrage
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+```
+
+Les données et les textures sont déjà présentes dans le dépôt (`public/`, `src/data/generated/`). Pour les régénérer :
+
+```bash
+npm run data       # éléments orbitaux JPL (satellites), SBDB (comètes, naines), Horizons (sondes), CelesTrak (satellites artificiels)
+npm run assets     # cartes de surface (≈ 100 Mo), panorama de la Voie lactée, catalogue d'étoiles
+```
+
+Autres commandes : `npm run build` (vérification de types + build de production dans `dist/`), `npm run preview`, `npm test`.
+
+## Ce que l'on voit
+
+- **Éphémérides réelles**, calculées en double précision à chaque image :
+  - planètes, Lune et satellites galiléens par Astronomy Engine (VSOP87, ELP, L1.2) ;
+  - les autres satellites par les éléments moyens du JPL, avec précession et plan de Laplace ;
+  - comètes et naines par les éléments osculateurs SBDB ;
+  - sondes par les vecteurs JPL Horizons, interpolés en Hermite ;
+  - satellites artificiels par les éléments GP de CelesTrak, propagés en Kepler avec les dérives séculaires dues à l'aplatissement terrestre (J2). Chaque satellite apparaît à son lancement, et les éléments sont considérés valables cinq ans après leur date.
+- **Rotation** selon les modèles IAU 2015. Les satellites réguliers sont en rotation synchrone.
+- **Deux échelles**, avec une transition animée :
+  - *Adaptée* (par défaut) : distances héliocentriques compressées en √r ; chaque système planétaire est agrandi ×8 **en proportions vraies**, les satellites irréguliers lointains étant compressés dans l'espace alloué à leur planète, sans chevauchement ;
+  - *Réelle* : tout à l'échelle exacte.
+- **Rendu** :
+  - cartes des missions et surfaces procédurales (cratères, glace, régolithe) ;
+  - relief dérivé de l'albédo et éclairage Lommel-Seeliger ;
+  - diffusion atmosphérique Rayleigh/Mie ;
+  - Terre avec lumières des villes, reflet des océans et ombres des nuages ;
+  - anneaux avec ombres croisées et diffusion avant ;
+  - **éclipses analytiques** avec pénombre (ombre d'Io sur Jupiter, éclipses de Lune) ;
+  - photosphère animée ;
+  - ceintures calculées sur GPU : lacunes de Kirkwood, triangle des Hildas en résonance 3:2, troyens, plutinos ;
+  - queues cométaires ionique et de poussières ;
+  - **sondes en 3D à leur taille réelle** (×8 en échelle adaptée comme les systèmes planétaires), modèles procéduraux en matériaux physiques. Leur attitude suit la réalité : antenne vers la Terre, bouclier de Parker face au Soleil, rotation propre de Pioneer, Galileo et Juno, ailes solaires orientées. Huygens et la sonde de Galileo sont larguées à leur date. Le James Webb, bouclier face au Soleil, est tracé dans l'échelle de la Terre avec son orbite de halo autour de L2 ;
+  - **satellites artificiels** : l'ISS, Tiangong, Hubble, Chandra, TESS, Terra, Landsat 9, Sentinel-2A, GOES-19, Meteosat-12, GPS III et Galileo, en modèles 3D à taille réelle, pointés vers la Terre ou fixes dans l'espace (télescopes), ailes tournées vers le Soleil. Autour d'eux, la caméra suit leur repère orbital : la Terre reste en dessous. Tous les satellites actifs forment un nuage, assombri dans l'ombre de la Terre et réparti en flottes reconnues par leur nom ou leur orbite : Starlink, OneWeb, Kuiper, Qianfan, Guowang, GPS, Galileo, GLONASS, BeiDou, Iridium, Globalstar, Planet, géostationnaires. Chaque flotte a sa couleur et s'affiche ou se masque depuis le menu Calques (double-clic : une flotte seule) ; les orbites des petites flottes, comme les six plans du GPS, se dessinent quand peu de satellites sont affichés.
+- **Interface** bilingue FR/EN :
+  - recherche et arborescence ;
+  - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
+  - barre temporelle (−10 ans/s à +10 ans/s) et calques ;
+  - raccourcis clavier (touche `?`) ;
+  - mise en page mobile.
+
+## Raccourcis
+
+| Touche | Action |
+| --- | --- |
+| Glisser / molette | Tourner / zoomer |
+| Clic / double-clic (astre ou nom) | Sélectionner / voyager vers l'astre |
+| `Espace` | Lecture / pause |
+| `←` `→` | Ralentir / accélérer le temps |
+| `R` · `N` | Inverser le temps · revenir au présent |
+| `0`–`9` | Soleil, planètes, Pluton |
+| `F` · `Échap` | Centrer sur la sélection · vue d'ensemble |
+| `/` | Rechercher |
+| `O` `T` | Orbites, traînées des corps en mouvement |
+| `L` `M` | Étiquettes, satellites |
+| `B` `K` | Ceinture d'astéroïdes, ceinture de Kuiper |
+| `S` | Satellites artificiels |
+| `E` | Échelle adaptée / réelle |
+
+## Architecture
+
+```
+scripts/            build-data.mjs (JPL / SBDB / Horizons) · fetch-assets.mjs (textures, étoiles)
+src/astro/          temps, Kepler, repères, éphémérides, rotations, trajectoires de sondes
+src/data/           catalogue des corps, configurations de rendu, textes des fiches, données générées
+src/engine/         Engine (rendu, boucle, post-traitement, avis de chargement), Universe (graphe des corps,
+                    éphémérides, positions affichées, mise à jour des vues), BodyNode, ScaleModel (échelle
+                    adaptée ↔ réelle), CameraRig (vols cinématiques), LabelLayer, textures (progressives)
+src/engine/passes/  étapes de chaque image, testables sans WebGL : projection écran, visibilité,
+                    occultation et sélection, éclipses, orbites
+src/objects/        vues three.js : BodyView, SunView, Starfield, Belts, OrbitTrack, FatLine,
+                    MinorMoons, CometView, SpacecraftView, SatelliteView, SatelliteSwarm
+src/shaders/        GLSL (corps, atmosphère, anneaux, Soleil, lignes, ciel, comètes)
+src/components/     interface Vue (navigation, fiche, barre temporelle, calques, modales)
+tests/              noyau astronomique, données, modèle d'échelle (Vitest)
+```
+
+Au démarrage, l'écran de chargement est rendu par `index.html` sans attendre le JavaScript. Un petit script télécharge alors le code (manifeste des fichiers et de leurs tailles, injecté au build par `vite.config.ts`) en affichant la progression, puis l'application prend le relais. Les cartes de surface sont progressives : au démarrage, seules des vignettes de 128 px (≈ 150 Ko au total, `scripts/make-thumbs.mjs`) sont chargées, avec le Soleil et la Voie lactée ; la carte 2k d'un corps est demandée quand il dépasse une dizaine de pixels à l'écran, la haute résolution quand on se centre sur lui. Les trajectoires des sondes et le nuage des satellites ne sont téléchargés qu'une fois le démarrage terminé. Les bibliothèques (three, postprocessing, Vue, astronomy-engine) et les données générées sont dans des fichiers séparés, mis en cache indépendamment.
+
+Toutes les positions sont calculées en double précision côté CPU puis exprimées relativement au corps suivi (origine flottante). Le tampon de profondeur logarithmique est réétalonné en mètres (`src/engine/depth.ts`). On passe ainsi d'une vue à 50 UA au gros plan d'une sonde de quelques mètres, sans tremblement ni chevauchement de faces.
+
+## Sources et crédits
+
+- **NASA / JPL Solar System Dynamics** : éléments orbitaux moyens et paramètres physiques des satellites, circonstances de découverte, SBDB, Horizons.
+- **Astronomy Engine** (Don Cross, MIT).
+- **Yale Bright Star Catalog** (Hoffleit & Warren).
+- **CelesTrak** (T. S. Kelso) : éléments orbitaux GP des satellites artificiels actifs.
+- **Voie lactée** : panorama ESO / S. Brunier (eso0932a), CC BY 4.0. Vénus et Jupiter, photographiées lors de la prise de vue en 2008-2009, en sont effacées (`scripts/clean-milkyway.py`, Python + Pillow + NumPy).
+- **Cartes de surface** :
+  - [Solar System Scope](https://www.solarsystemscope.com/textures/) — CC BY 4.0. Les cartes d'Éris, d'Hauméa et de Makémaké sont des interprétations artistiques ;
+  - Steve Albers / NOAA SOS et Björn Jónsson, d'après les missions NASA/JPL (Voyager, Galileo, Cassini, New Horizons, Dawn, MESSENGER) ;
+  - exemples three.js (MIT).
+- Polices Nunito et Inter (SIL OFL).

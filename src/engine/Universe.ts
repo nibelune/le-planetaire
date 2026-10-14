@@ -1,0 +1,435 @@
+import { AmbientLight, DirectionalLight, Group, PerspectiveCamera, PointLight, Vector2, Vector3, Vector4 } from 'three'
+import { AU_KM, SUN_RADIUS_KM } from '../astro/constants'
+import { bodyOrientation, relativePosition } from '../astro/ephemeris'
+import type { SpacecraftTracks } from '../astro/spacecraft'
+import { CATALOG } from '../data/catalog'
+import { SATELLITES } from '../data/satellites'
+import type { BodyDef } from '../data/types'
+import { BodyView, type BodyShading } from '../objects/BodyView'
+import { CometView } from '../objects/CometView'
+import { MinorMoons } from '../objects/MinorMoons'
+import { OrbitTrack } from '../objects/OrbitTrack'
+import type { SatelliteSwarm } from '../objects/SatelliteSwarm'
+import { SatelliteView } from '../objects/SatelliteView'
+import { SpacecraftView } from '../objects/SpacecraftView'
+import { SunView } from '../objects/SunView'
+import { BodyNode } from './BodyNode'
+import type { FrameContext } from './frame'
+import type { LayerWeights } from './layers'
+import { pickEclipseOccluders } from './passes/eclipses'
+import { computeOcclusion, pickNode, skyOcclusion } from './passes/occlusion'
+import { helioFadeFor, OrbitPass } from './passes/orbits'
+import { projectNodes } from './passes/screen'
+import { computeVisibility } from './passes/visibility'
+import { smoothstep, type ScaleModel } from './ScaleModel'
+import type { TextureStore } from './textures'
+
+const _v = new Vector3()
+const _w = new Vector3()
+const _sunPos = new Vector3()
+
+/**
+ * L'univers simulé : graphe des corps, éphémérides (double précision), positions affichées (compression),
+ * puis, à chaque image, synchronisation des objets three.js placés relativement à l'origine flottante.
+ * Les étapes de calcul (projection, visibilité, occultation, éclipses, orbites) vivent dans `passes/`.
+ */
+export class Universe {
+  readonly nodes: BodyNode[] = []
+  readonly byId = new Map<string, BodyNode>()
+  readonly root = new Group()
+  private readonly orbitsGroup = new Group()
+  private readonly minorGroups = new Map<string, MinorMoons>()
+  private readonly orbits = new OrbitPass(this.orbitsGroup)
+  tracks: SpacecraftTracks | null = null
+  /** nuage des satellites actifs (chargé en tâche de fond) */
+  swarm: SatelliteSwarm | null = null
+  sunNode!: BodyNode
+  readonly sunLight: PointLight
+  /** lumière d'appoint venant de la caméra : les sondes restent lisibles côté ombre */
+  readonly fillLight: DirectionalLight
+  /** système actuellement « actif » (focus sur la planète ou l'un de ses satellites) */
+  activeSystem: string | null = null
+  selectedId: string | null = null
+  hoveredId: string | null = null
+  focusId = 'sun'
+  private shading: BodyShading = { sunPos: new Vector3(), sunAngR: 0.005, light: 1, occluders: [new Vector4(), new Vector4(), new Vector4(), new Vector4()], occCount: 0 }
+
+  constructor(
+    private store: TextureStore,
+    private resolution: Vector2,
+  ) {
+    this.root.add(this.orbitsGroup)
+    // éclairage des matériaux physiques (modèles des sondes) : lumière ponctuelle au Soleil,
+    // sans atténuation (même convention que les shaders des astres), et faible lumière d'appoint
+    this.sunLight = new PointLight(0xfff3e2, Math.PI * 1.05, 0, 0)
+    this.fillLight = new DirectionalLight(0xc8d4ff, 1.0)
+    this.root.add(this.sunLight, this.fillLight, this.fillLight.target, new AmbientLight(0x8a96b8, 0.08))
+    // création des nœuds (parents d'abord)
+    const pending = [...CATALOG]
+    const order: BodyDef[] = []
+    const placed = new Set<string>()
+    while (pending.length) {
+      for (let i = pending.length - 1; i >= 0; i--) {
+        const d = pending[i]
+        if (!d.parent || placed.has(d.parent)) {
+          order.push(d)
+          placed.add(d.id)
+          pending.splice(i, 1)
+        }
+      }
+    }
+    for (const def of order) {
+      const parent = def.parent ? this.byId.get(def.parent)! : null
+      const node = new BodyNode(def, parent)
+      node.system = def.kind === 'moon' || def.kind === 'satellite' ? def.parent : null
+      parent?.children.push(node)
+      this.nodes.push(node)
+      this.byId.set(def.id, node)
+    }
+    this.sunNode = this.byId.get('sun')!
+    // tri des enfants par demi-grand axe
+    for (const n of this.nodes) n.children.sort((a, b) => (a.def.info.semiMajorKm ?? 0) - (b.def.info.semiMajorKm ?? 0))
+    this.buildViews()
+  }
+
+  private buildViews(): void {
+    const sun = new SunView(this.store, this.resolution)
+    this.sunNode.sun = sun
+    this.root.add(sun.group)
+
+    const minorByParent = new Map<string, BodyNode[]>()
+    for (const node of this.nodes) {
+      const d = node.def
+      if (d.kind === 'star') continue
+      if (d.kind === 'spacecraft') {
+        node.craft = new SpacecraftView(d.id, d.color, this.resolution)
+        this.root.add(node.craft.group)
+        this.orbitsGroup.add(node.craft.path, node.craft.localPath)
+        continue
+      }
+      if (d.kind === 'satellite') {
+        const meta = SATELLITES.find((s) => s.id === d.id)
+        node.sat = new SatelliteView(d.id, d.color, this.resolution, meta?.attitude ?? 'lvlh')
+        this.root.add(node.sat.group)
+        node.orbit = new OrbitTrack(d, d.color, { width: 1.1, opacity: 0.5, segments: 256, trail: 1.5, trailLength: 0.25 })
+        this.orbitsGroup.add(node.orbit.line)
+        continue
+      }
+      if (d.kind === 'moon' && !d.major) {
+        const list = minorByParent.get(d.parent!) ?? []
+        list.push(node)
+        minorByParent.set(d.parent!, list)
+        continue
+      }
+      node.view = new BodyView(d, this.store)
+      this.root.add(node.view.group)
+      if (d.kind === 'comet') {
+        node.comet = new CometView(d.activity ?? 1, this.resolution)
+        this.root.add(node.comet.group)
+      }
+      const isMoon = d.kind === 'moon'
+      node.orbit = new OrbitTrack(d, isMoon ? lighten(d.color) : d.color, {
+        width: d.kind === 'planet' ? 1.5 : isMoon ? 1.2 : 1.15,
+        opacity: d.kind === 'planet' ? 0.75 : d.kind === 'comet' ? 0.55 : isMoon ? 0.6 : 0.5,
+        segments: d.kind === 'comet' ? 720 : isMoon ? 256 : 512,
+        trail: 1.5,
+        // longueur de la traînée lumineuse (fraction d'orbite)
+        trailLength: d.kind === 'comet' ? 0.08 : isMoon ? 0.2 : d.kind === 'planet' ? 0.15 : 0.12,
+      })
+      this.orbitsGroup.add(node.orbit.line)
+    }
+    for (const [parent, list] of minorByParent) {
+      const g = new MinorMoons(
+        parent,
+        list.map((n) => n.id),
+        list.map((n) => minorColor(n.def)),
+      )
+      list.forEach((n, k) => (n.minor = { group: g, index: k }))
+      this.minorGroups.set(parent, g)
+      this.root.add(g.mesh)
+      this.orbits.addYarn(parent, lighten(this.byId.get(parent)!.def.color))
+    }
+  }
+
+  node(id: string): BodyNode | undefined {
+    return this.byId.get(id)
+  }
+
+  setSwarm(s: SatelliteSwarm): void {
+    this.swarm = s
+    this.root.add(s.group)
+  }
+
+  // ------------------------------------------------------------------------------ simulation
+
+  /** Étape 1 : éphémérides (double précision). */
+  computeEphemerides(jd: number): void {
+    for (const n of this.nodes) {
+      const d = n.def
+      if (d.kind === 'star') {
+        n.helio.set(0, 0, 0)
+        continue
+      }
+      if (d.kind === 'spacecraft') {
+        n.valid = !!this.tracks && relativePosition(d, jd, n.rel, this.tracks)
+        if (n.valid) n.helio.copy(n.rel)
+        continue
+      }
+      if (d.kind === 'satellite') {
+        // hors de la période où les éléments ont un sens (avant le lancement, longtemps après leur époque)
+        n.valid = jd >= (d.validFrom ?? -Infinity) && jd <= (d.validUntil ?? Infinity)
+        if (!n.valid) continue
+        relativePosition(d, jd + 1e-4, _v)
+        relativePosition(d, jd - 1e-4, _w)
+        n.vel.subVectors(_v, _w).divideScalar(2e-4)
+      }
+      relativePosition(d, jd, n.rel, this.tracks)
+      if (n.parent && n.parent.def.kind !== 'star') n.helio.copy(n.parent.helio).add(n.rel)
+      else n.helio.copy(n.rel)
+      if (d.kind === 'comet') {
+        relativePosition(d, jd + 0.5, _v)
+        relativePosition(d, jd - 0.5, _w)
+        n.vel.subVectors(_v, _w)
+      }
+    }
+  }
+
+  /** Étape 2 : positions affichées et rayons de base. */
+  computeDisplay(scale: ScaleModel): void {
+    for (const n of this.nodes) {
+      const d = n.def
+      if (d.kind === 'star') {
+        n.display.set(0, 0, 0)
+        n.baseRadius = scale.sunRadius(SUN_RADIUS_KM)
+        continue
+      }
+      n.baseRadius = scale.radius(d.radiusKm)
+      if (!n.valid) continue
+      if (n.system && n.parent) {
+        scale.mapLocal(n.system, n.rel, _v)
+        n.display.copy(n.parent.display).add(_v)
+      } else if (!d.anchor) {
+        scale.mapHelio(n.helio, n.display)
+        if (d.kind === 'comet' || d.kind === 'spacecraft' || d.kind === 'asteroid') this.blendSoi(n, scale)
+      }
+    }
+    // sondes rattachées à l'échelle locale d'un astre (James Webb autour de L2) : après lui
+    for (const n of this.nodes) {
+      const a = n.def.anchor && n.valid ? this.byId.get(n.def.anchor) : null
+      if (!a) continue
+      scale.mapLocal(a.id, _v.subVectors(n.helio, a.helio), _w)
+      n.display.copy(a.display).add(_w)
+    }
+  }
+
+  /** Objets héliocentriques traversant la sphère d'influence d'une planète : compression locale. */
+  private blendSoi(n: BodyNode, scale: ScaleModel): void {
+    for (const [id, sys] of scale.systems) {
+      const p = this.byId.get(id)
+      if (!p) continue
+      _v.subVectors(n.helio, p.helio)
+      const rho = _v.length()
+      if (rho > sys.soiKm) continue
+      const w = 1 - smoothstep(0.6, 1.0, rho / sys.soiKm)
+      scale.mapLocal(id, _v, _w).add(p.display)
+      n.display.lerp(_w, w)
+      return
+    }
+  }
+
+  /** Planète dont la sphère d'influence contient actuellement la sonde (pour sa trajectoire locale). */
+  soiPlanetOf(n: BodyNode, scale: ScaleModel): string | null {
+    for (const [id, sys] of scale.systems) {
+      const p = this.byId.get(id)
+      if (p && _v.subVectors(n.helio, p.helio).length() < sys.soiKm * 0.9) return id
+    }
+    return null
+  }
+
+  // ------------------------------------------------------------------------------ vues
+
+  /** Étape 3 : visibilité, rayons apparents, vues, orbites (après placement de la caméra). */
+  updateViews(
+    camera: PerspectiveCamera,
+    origin: Vector3,
+    viewport: { w: number; h: number },
+    layers: LayerWeights,
+    scale: ScaleModel,
+    time: number,
+    jd: number,
+    pixelRatio: number,
+  ): void {
+    const focus = this.byId.get(this.focusId)
+    const ctx: FrameContext = {
+      camera,
+      origin,
+      viewport,
+      layers,
+      scale,
+      time,
+      jd,
+      pixelRatio,
+      sunNode: this.sunNode,
+      focus,
+      focusId: this.focusId,
+      selectedId: this.selectedId,
+      hoveredId: this.hoveredId,
+    }
+    _sunPos.copy(this.sunNode.display).sub(origin)
+    this.activeSystem = focus ? (focus.system ?? (focus.children.length ? focus.id : null)) : null
+
+    projectNodes(this.nodes, camera, origin, viewport)
+    computeVisibility(this.nodes, layers, ctx, this.activeSystem)
+    computeOcclusion(this.nodes)
+
+    this.updateLights(camera.position, time)
+    this.updateCrafts(ctx)
+    for (const n of this.nodes) {
+      if (n.view) this.updateBodyView(n, ctx)
+      if (n.minor) {
+        _v.copy(n.display).sub(origin)
+        if (n.fade > 0.003) bodyOrientation(n.def, jd, n.rel, n.quat)
+        n.minor.group.set(n.minor.index, _v, n.quat, n.displayRadius, n.fade)
+      }
+      if (n.comet) n.comet.update(n.helio, n.vel, n.display, origin, scale, time, n.fade)
+      if (n.sat) this.updateSatellite(n, ctx)
+    }
+    for (const g of this.minorGroups.values()) g.commit(_sunPos, 1)
+    this.updateSwarm(ctx)
+    this.orbits.update(this.nodes, this.byId, ctx, this.activeSystem)
+  }
+
+  /** Lumières des matériaux physiques (Soleil, appoint depuis la caméra) et photosphère. */
+  private updateLights(camPos: Vector3, time: number): void {
+    const sunR = this.sunNode.baseRadius
+    this.sunLight.position.copy(_sunPos)
+    this.fillLight.position.copy(camPos)
+    this.fillLight.target.position.set(0, 0, 0)
+    if (this.sunNode.sun) {
+      this.sunNode.sun.group.position.copy(_sunPos)
+      this.sunNode.sun.update(sunR, time, Math.max(this.sunNode.camDist, sunR * 1.01))
+    }
+  }
+
+  /** Sondes : modèle 3D, trajectoire héliocentrique et trajectoire locale autour d'une planète. */
+  private updateCrafts(ctx: FrameContext): void {
+    if (!this.tracks) return
+    const { layers, scale, jd, origin, pixelRatio } = ctx
+    const paths = layers.orbits + layers.trails > 0.003
+    for (const n of this.nodes) {
+      if (!n.craft) continue
+      const vis = n.fade > 0.003
+      n.craft.group.visible = vis
+      // une sonde rattachée à un astre n'a de trajectoire lisible que relative à lui
+      n.craft.path.visible = vis && paths && !n.def.anchor
+      n.craft.path.setParts(layers.orbits, layers.trails)
+      n.craft.localPath.setParts(layers.orbits, layers.trails)
+      if (!vis) {
+        n.craft.localPath.visible = false
+        continue
+      }
+      n.craft.rebuild(this.tracks, scale)
+      n.craft.setHead(jd)
+      n.craft.group.position.copy(n.display).sub(origin)
+      n.craft.updateModel({
+        helio: n.helio,
+        earthHelio: this.byId.get('earth')!.helio,
+        scaleX: scale.params.X,
+        screenRadius: n.sr,
+        opacity: n.fade,
+        jd,
+        time: ctx.time,
+      })
+      n.craft.path.position.copy(origin).negate()
+      const planet = n.def.anchor ?? this.soiPlanetOf(n, scale)
+      n.craft.updateLocal(this.tracks, scale, planet && paths ? planet : null, jd)
+      if (planet) n.craft.localPath.position.copy(this.byId.get(planet)!.display).sub(origin)
+      const hl = n.id === ctx.selectedId || n.id === ctx.hoveredId
+      // tout près du modèle 3D, sa propre trajectoire s'efface (elle le traverserait)
+      const closeFade = smoothstep(n.baseRadius * 40, n.baseRadius * 400, n.camDist)
+      const context = n.id === ctx.focusId ? closeFade : helioFadeFor(ctx.focus, ctx.camera.position)
+      n.craft.path.uniforms.uOpacity.value = (hl || n.id === ctx.focusId ? 0.95 : 0.12) * context * n.fade
+      n.craft.localPath.uniforms.uOpacity.value = 0.7 * closeFade * n.fade
+      n.craft.path.uniforms.uWidth.value = 1.3 * pixelRatio
+      n.craft.localPath.uniforms.uWidth.value = 1.1 * pixelRatio
+    }
+  }
+
+  /** Globe d'un corps majeur : position, orientation, éclairage et éclipses. */
+  private updateBodyView(n: BodyNode, ctx: FrameContext): void {
+    const v = n.view!
+    const vis = n.fade > 0.003
+    v.group.visible = vis
+    if (!vis) return
+    // au-delà de quelques pixels, la vignette ne suffit plus : la carte 2k est demandée
+    if (n.sr > 10 || n.id === this.focusId) v.requestLo()
+    v.setOpacity(Math.min(1, n.fade))
+    v.group.position.copy(n.display).sub(ctx.origin)
+    bodyOrientation(n.def, ctx.jd, n.rel, n.quat)
+    v.group.quaternion.copy(n.quat)
+    v.group.scale.setScalar(n.displayRadius)
+    if (v.rings) {
+      // anneaux estompés quand le corps est gonflé pour rester visible (vue lointaine)
+      v.rings.material.uniforms.uFade.value = smoothstep(4, 1.5, n.displayRadius / n.baseRadius) * n.fade
+    }
+    const s = this.shading
+    s.sunPos.copy(_sunPos)
+    const rSun = Math.max(n.helio.length(), 1)
+    s.sunAngR = Math.min(0.5, SUN_RADIUS_KM / rSun)
+    s.light = Math.min(1.6, Math.max(0.5, Math.pow(rSun / AU_KM, -0.3)))
+    pickEclipseOccluders(n, this.sunNode, ctx.origin, s)
+    v.update(n.displayRadius, s, ctx.time, ctx.jd, n.sr)
+  }
+
+  /** Satellite artificiel : l'attitude est tenue à jour même hors de vue (elle sert au cadrage d'arrivée des vols). */
+  private updateSatellite(n: BodyNode, ctx: FrameContext): void {
+    n.sat!.group.visible = n.fade > 0.003
+    if (!n.valid) return
+    n.sat!.group.position.copy(n.display).sub(ctx.origin)
+    _w.copy(n.helio).negate().normalize()
+    n.sat!.update({ rel: n.rel, vel: n.vel, sun: _w, scaleX: ctx.scale.params.X, screenRadius: n.sr, opacity: n.fade })
+  }
+
+  /** Nuage des satellites actifs autour de la Terre, à l'échelle du système terrestre. */
+  private updateSwarm(ctx: FrameContext): void {
+    const s = this.swarm
+    if (!s) return
+    const earth = this.byId.get('earth')!
+    // visible dès que l'orbite géostationnaire couvre quelques dizaines de pixels
+    const geoPx = ctx.scale.localDistance('earth', 42164) * earth.pxPerUnit
+    const opacity = ctx.layers.satcloud * smoothstep(12, 40, geoPx) * (earth.displayRadius > earth.baseRadius * 1.5 ? 0 : 1)
+    s.group.position.copy(earth.display).sub(ctx.origin)
+    s.group.scale.setScalar(ctx.scale.params.X / 1e6)
+    _w.copy(earth.helio).negate().normalize()
+    s.update(ctx.jd, _w, opacity, ctx.pixelRatio, ctx.time, ctx.layers.orbits)
+  }
+
+  // ------------------------------------------------------------------------------ requêtes écran
+
+  /** Part masquée d'un point du ciel (étoile à l'infini) par les globes, de 0 à 1. */
+  skyOcclusion(x: number, y: number): number {
+    return skyOcclusion(this.nodes, x, y)
+  }
+
+  /** Corps sous le curseur (pixels CSS), par proximité écran. */
+  pick(x: number, y: number): BodyNode | null {
+    return pickNode(this.nodes, x, y)
+  }
+}
+
+function lighten(hex: string): string {
+  const c = parseInt(hex.slice(1), 16)
+  const r = (c >> 16) & 255
+  const g = (c >> 8) & 255
+  const b = c & 255
+  const m = (x: number) => Math.round(x + (255 - x) * 0.25)
+  return `#${((m(r) << 16) | (m(g) << 8) | m(b)).toString(16).padStart(6, '0')}`
+}
+
+function minorColor(d: BodyDef): [number, number, number] {
+  const seed = (d.id.length * 131 + d.id.charCodeAt(0) * 17) % 100
+  const v = 0.08 + (seed / 100) * 0.12
+  if (d.surface.procedural === 'ice-dirty') return [0.5 + v, 0.5 + v, 0.5 + v]
+  if (d.retrograde) return [v * 0.9, v * 0.85, v * 0.8]
+  return [v * 1.4, v * 1.25, v * 1.1]
+}

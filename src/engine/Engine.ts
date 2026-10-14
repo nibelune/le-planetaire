@@ -1,0 +1,494 @@
+import './depth'
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect, SMAAEffect } from 'postprocessing'
+import { HalfFloatType, NoToneMapping, PMREMGenerator, Scene, SRGBColorSpace, Texture, Timer, Vector2, Vector3, WebGLRenderer, type Mesh, type ShaderMaterial } from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { AU_KM, J2000, KM_PER_UNIT } from '../astro/constants'
+import { SpacecraftTracks } from '../astro/spacecraft'
+import { SimClock } from '../astro/time'
+import type { Lang, Localized } from '../data/types'
+import { Belts } from '../objects/Belts'
+import { SatelliteSwarm } from '../objects/SatelliteSwarm'
+import { lineResolution } from '../objects/FatLine'
+import { Starfield } from '../objects/Starfield'
+import { CameraRig } from './CameraRig'
+import { LabelLayer } from './LabelLayer'
+import { rulerTicks, type RulerTick } from './scaleRuler'
+import { ScaleModel } from './ScaleModel'
+import { TextureStore } from './textures'
+import type { BodyNode } from './BodyNode'
+import type { LayerWeights, Layers } from './layers'
+import { Universe } from './Universe'
+
+
+// Le moteur et ses dépendances ne supportent pas le remplacement à chaud : rechargement complet.
+if (import.meta.hot) import.meta.hot.accept(() => location.reload())
+
+export interface EngineEvents {
+  onProgress?: (p: number) => void
+  onTick?: (jd: number) => void
+  onFocus?: (id: string) => void
+  onSelect?: (id: string | null) => void
+  onHover?: (id: string | null) => void
+  /** nuage des satellites chargé : flottes et nombre total */
+  onSwarm?: (fleets: { id: string; count: number }[], total: number) => void
+  /** échec d'un chargement non bloquant (l'atlas reste utilisable) */
+  onNotice?: (kind: NoticeKind) => void
+}
+
+/** Échecs de chargement signalés à l'interface. */
+export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest'
+
+export type Quality = 'high' | 'medium'
+
+export type ScaleInfo =
+  | { kind: 'linear'; kmPerPx: number; atlas: boolean }
+  | { kind: 'ruler'; unit: 'au' | 'Mkm'; center: string; centerName: Localized; ticks: RulerTick[] }
+
+const _sunOffset = new Vector3()
+
+/** durée du fondu d'un calque (s) */
+const LAYER_FADE_S = 0.7
+
+/** longueur visée de l'indication d'échelle (px) */
+const LEGEND_PX = 110
+
+export class Engine {
+  readonly renderer: WebGLRenderer
+  readonly scene = new Scene()
+  readonly clock = new SimClock()
+  readonly scale = new ScaleModel()
+  readonly store: TextureStore
+  readonly resolution = new Vector2(1, 1)
+  universe!: Universe
+  rig!: CameraRig
+  starfield!: Starfield
+  belts!: Belts
+  labels!: LabelLayer
+  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true }
+  /** avancement linéaire de chaque fondu de calque, et poids adoucis qui en découlent */
+  private layerProgress = Object.fromEntries(Object.keys(this.layers).map((k) => [k, 1])) as LayerWeights
+  private layerWeights = { ...this.layerProgress }
+  lang: Lang = 'fr'
+  private fleets: Record<string, boolean> = {}
+  private milkyWay = 1
+  private insets: [number, number, number, number] = [0, 0, 0, 0]
+  quality: Quality = 'high'
+  private composer!: EffectComposer
+  private bloom!: BloomEffect
+  private realClock = new Timer()
+  private raf = 0
+  private time = 0
+  private tickAcc = 0
+  private viewport = { w: 1, h: 1 }
+  private pointer = { x: -1, y: -1, downX: 0, downY: 0, downT: 0, inside: false }
+  private disposed = false
+  private ro?: ResizeObserver
+
+  constructor(
+    private canvasHost: HTMLElement,
+    private labelHost: HTMLElement,
+    private events: EngineEvents = {},
+    private base = import.meta.env.BASE_URL,
+  ) {
+    this.renderer = new WebGLRenderer({
+      antialias: false,
+      logarithmicDepthBuffer: true,
+      powerPreference: 'high-performance',
+      stencil: false,
+      depth: true,
+    })
+    this.renderer.outputColorSpace = SRGBColorSpace
+    this.renderer.toneMapping = NoToneMapping
+    this.renderer.setClearColor(0x000000, 1)
+    this.canvasHost.appendChild(this.renderer.domElement)
+    this.store = new TextureStore(this.base)
+    this.store.onError = (kind) => this.notice(kind === 'manifest' ? 'manifest' : 'textures')
+  }
+
+  async init(): Promise<void> {
+    await this.store.init(this.renderer)
+    if (this.disposed) return
+    let total = 0
+    this.store.manager.onProgress = (_url, loaded, count) => {
+      total = count
+      this.events.onProgress?.(Math.min(0.98, loaded / Math.max(1, total)))
+    }
+    this.store.manager.onLoad = () => {
+      this.events.onProgress?.(1)
+      this.loadSecondary()
+    }
+
+    // reflets doux pour les matériaux physiques (modèles des sondes uniquement : les astres ont leurs shaders)
+    const pmrem = new PMREMGenerator(this.renderer)
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    this.scene.environmentIntensity = 0.4
+    pmrem.dispose()
+
+    this.starfield = new Starfield(this.store)
+    this.starfield.setMilkyWay(this.milkyWay)
+    this.scene.add(this.starfield.group)
+    this.universe = new Universe(this.store, this.resolution)
+    this.scene.add(this.universe.root)
+    this.belts = new Belts(this.quality)
+    for (const b of this.belts.all) this.scene.add(b)
+    this.rig = new CameraRig(this.renderer.domElement, this.universe.sunNode)
+    this.rig.setInsets(...this.insets)
+    this.rig.onFocusChange = (n) => {
+      this.universe.focusId = n.id
+      this.events.onFocus?.(n.id)
+    }
+    this.labels = new LabelLayer(this.labelHost)
+    this.setupComposer()
+    this.setupInput()
+    this.resize()
+    this.ro = new ResizeObserver(() => this.resize())
+    this.ro.observe(this.canvasHost)
+
+    // catalogue d'étoiles : nécessaire au ciel dès la première image
+    this.loadStars()
+    // au plus tard quelques secondes après le démarrage, même si une texture tarde
+    setTimeout(() => this.loadSecondary(), 4000)
+
+    // position initiale : vue d'ensemble légèrement inclinée
+    this.universe.computeEphemerides(this.clock.jd)
+    this.universe.computeDisplay(this.scale)
+    this.rig.camera.position.set(0, 0.42, 1).normalize().multiplyScalar(this.rig.overviewDistance(this.scale))
+    // si rien n'est à charger, la progression est complète
+    if (Object.keys(this.store.manifest).length === 0) {
+      this.events.onProgress?.(1)
+      this.loadSecondary()
+    }
+    this.loop()
+  }
+
+  private setupComposer(): void {
+    this.composer = new EffectComposer(this.renderer, { frameBufferType: HalfFloatType, multisampling: this.quality === 'high' ? 4 : 0 })
+    this.composer.addPass(new RenderPass(this.scene, this.rig.camera))
+    this.bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.0, luminanceSmoothing: 0.25, intensity: 0.9, radius: 0.72, levels: 7 })
+    const tone = new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })
+    const vignette = new VignetteEffect({ offset: 0.32, darkness: 0.55 })
+    const effects = this.quality === 'high' ? [this.bloom, tone, vignette] : [this.bloom, tone, vignette, new SMAAEffect()]
+    this.composer.addPass(new EffectPass(this.rig.camera, ...effects))
+  }
+
+  setQuality(q: Quality): void {
+    if (q === this.quality) return
+    this.quality = q
+    if (!this.composer) return // appliqué par init()
+    this.composer.dispose()
+    this.setupComposer()
+    this.resize()
+  }
+
+  private resize(): void {
+    const w = this.canvasHost.clientWidth || 1
+    const h = this.canvasHost.clientHeight || 1
+    const pr = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.25)
+    this.renderer.setPixelRatio(pr)
+    this.renderer.setSize(w, h, false)
+    this.renderer.domElement.style.width = `${w}px`
+    this.renderer.domElement.style.height = `${h}px`
+    this.composer.setSize(w, h, false)
+    this.viewport = { w, h }
+    this.rig?.setViewport(w, h)
+    this.resolution.set(w * pr, h * pr)
+    lineResolution.set(w * pr, h * pr)
+  }
+
+  // ------------------------------------------------------------------------------ entrées
+  private setupInput(): void {
+    const el = this.renderer.domElement
+    el.addEventListener('pointermove', (e) => {
+      const r = el.getBoundingClientRect()
+      this.pointer.x = e.clientX - r.left
+      this.pointer.y = e.clientY - r.top
+      this.pointer.inside = true
+    })
+    el.addEventListener('pointerleave', () => {
+      this.pointer.inside = false
+      this.setHover(null)
+    })
+    el.addEventListener('pointerdown', (e) => {
+      this.pointer.downX = e.clientX
+      this.pointer.downY = e.clientY
+      this.pointer.downT = performance.now()
+    })
+    el.addEventListener('pointerup', (e) => {
+      const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY)
+      if (moved > 5 || performance.now() - this.pointer.downT > 400) return
+      const r = el.getBoundingClientRect()
+      this.select(this.pickId(e.clientX - r.left, e.clientY - r.top))
+    })
+    el.addEventListener('dblclick', (e) => {
+      const r = el.getBoundingClientRect()
+      const id = this.pickId(e.clientX - r.left, e.clientY - r.top)
+      if (id) this.focus(id)
+    })
+  }
+
+  /**
+   * Corps sous le pointeur : d'abord une étiquette affichée (dessinée par-dessus la scène),
+   * puis un disque ou un point. Les étiquettes restent transparentes aux événements,
+   * si bien qu'un glisser commencé sur un nom fait toujours tourner la vue.
+   */
+  private pickId(x: number, y: number): string | null {
+    return this.labels.hit(x, y) ?? this.universe.pick(x, y)?.id ?? null
+  }
+
+  /** Survol depuis l'interface (liste des corps célestes) : mêmes effets que le survol dans la scène. */
+  hover(id: string | null): void {
+    this.setHover(id)
+  }
+
+  private setHover(id: string | null): void {
+    if (!this.universe || id === this.universe.hoveredId) return
+    this.universe.hoveredId = id
+    this.renderer.domElement.style.cursor = id ? 'pointer' : ''
+    this.events.onHover?.(id)
+  }
+
+  // ------------------------------------------------------------------------------ API
+  select(id: string | null): void {
+    if (!this.universe) return
+    this.universe.selectedId = id
+    this.events.onSelect?.(id)
+  }
+
+  focus(id: string, opts: { distance?: number; duration?: number } = {}): void {
+    const n = this.universe?.node(id)
+    if (!n) return
+    this.select(id)
+    // hors de la période couverte (sondes) : fiche seule, sans vol
+    if (n.valid) this.rig.flyTo(n, this.universe.sunNode, this.scale, opts)
+  }
+
+  overview(): void {
+    if (!this.rig) return
+    this.select(null)
+    this.rig.flyTo(this.universe.sunNode, this.universe.sunNode, this.scale, { distance: this.rig.overviewDistance(this.scale) })
+  }
+
+  /** Travelling d'ouverture : depuis la photosphère jusqu'à la vue d'ensemble. */
+  intro(): void {
+    const sun = this.universe.sunNode
+    this.rig.camera.position.set(-0.55, 0.12, 1).normalize().multiplyScalar(sun.baseRadius * 3.2)
+    this.rig.flyTo(sun, sun, this.scale, { duration: 7.5, distance: this.rig.overviewDistance(this.scale) })
+    // panorama 8k chargé après l'ouverture (ne ralentit pas le chargement initial)
+    if (this.quality === 'high') this.store.requestHi('milkyway')
+  }
+
+  /**
+   * Données secondaires (trajectoires des sondes, nuage des satellites) : chargées une fois le démarrage
+   * terminé, pour laisser toute la bande passante à l'écran de chargement.
+   */
+  private secondaryStarted = false
+  private loadSecondary(): void {
+    if (this.secondaryStarted || this.disposed || !this.universe) return
+    this.secondaryStarted = true
+    this.loadTracks()
+    this.loadSwarm()
+  }
+
+  private loadStars(): void {
+    this.starfield.loadStars(this.base, this.renderer.getPixelRatio()).catch((e) => this.notice('stars', e))
+  }
+
+  private loadTracks(): void {
+    SpacecraftTracks.load(this.base)
+      .then((t) => {
+        if (!this.disposed) this.universe.tracks = t
+      })
+      .catch((e) => this.notice('tracks', e))
+  }
+
+  private loadSwarm(): void {
+    SatelliteSwarm.load(this.base)
+      .then((s) => {
+        if (this.disposed) return
+        this.universe.setSwarm(s)
+        s.setFleets(this.fleets)
+        this.events.onSwarm?.(s.fleets, s.count)
+      })
+      .catch((e) => this.notice('satellites', e))
+  }
+
+  /** Nouvelle tentative après un échec signalé (données secondaires). */
+  retry(kind: NoticeKind): void {
+    if (this.disposed) return
+    if (kind === 'tracks') this.loadTracks()
+    else if (kind === 'satellites') this.loadSwarm()
+    else if (kind === 'stars') this.loadStars()
+  }
+
+  private notice(kind: NoticeKind, err?: unknown): void {
+    if (this.disposed) return
+    if (err) console.warn(`Solar Trek : chargement « ${kind} » impossible`, err)
+    this.events.onNotice?.(kind)
+  }
+
+  // Les réglages peuvent arriver de l'interface avant la fin d'init() : ils sont mémorisés puis appliqués.
+  setMilkyWay(level: number): void {
+    this.milkyWay = level
+    this.starfield?.setMilkyWay(level)
+  }
+
+  setInsets(left: number, right: number, bottom: number, top = 0): void {
+    this.insets = [left, right, bottom, top]
+    this.rig?.setInsets(left, right, bottom, top)
+  }
+
+  setScaleMode(mode: 'atlas' | 'real'): void {
+    this.scale.setMode(mode)
+  }
+
+  setLayers(l: Partial<Layers>): void {
+    Object.assign(this.layers, l)
+  }
+
+  /** Flottes du nuage de satellites affichées (absent = affichée). */
+  setFleets(f: Record<string, boolean>): void {
+    this.fleets = { ...f }
+    this.universe?.swarm?.setFleets(this.fleets)
+  }
+
+  node(id: string): BodyNode | undefined {
+    return this.universe?.node(id)
+  }
+
+  /** Distance actuelle à la Terre (km). */
+  earthDistanceKm(id: string): number | null {
+    const n = this.universe?.node(id)
+    const e = this.universe?.node('earth')
+    return n && e && n.valid ? n.helio.distanceTo(e.helio) : null
+  }
+
+  /**
+   * Indication d'échelle de la vue courante, à la profondeur du corps suivi :
+   * barre linéaire là où les distances sont vraies (mode réel, ou proportions vraies ×X du mode atlas),
+   * sinon règle graduée non linéaire depuis le centre de la compression (planète ou Soleil).
+   * Null pendant la transition atlas ↔ réel.
+   */
+  scaleInfo(): ScaleInfo | null {
+    if (!this.rig) return null
+    const s = this.scale
+    const f = this.rig.focus
+    const d = this.rig.camera.position.length()
+    const pxPerUnit = this.viewport.h / (2 * d * Math.tan((this.rig.camera.fov * Math.PI) / 360))
+    if (!(pxPerUnit > 0) || !isFinite(pxPerUnit)) return null
+    if (s.t >= 0.999) return { kind: 'linear', kmPerPx: KM_PER_UNIT / pxPerUnit, atlas: false }
+    if (s.t > 0.001) return null
+    const barU = LEGEND_PX / pxPerUnit
+    const parent = f.def.anchor ?? f.def.parent
+    const sysId = s.systems.has(f.id) ? f.id : parent && s.systems.has(parent) ? parent : null
+    const sys = sysId ? s.systems.get(sysId)! : null
+    // zone en proportions vraies : le système d'une planète, ou les abords immédiats d'un petit corps
+    const linU = sys ? s.radius(sys.linKm) : f.kind === 'star' ? 0 : 1
+    const linear: ScaleInfo = { kind: 'linear', kmPerPx: KM_PER_UNIT / (s.params.X * pxPerUnit), atlas: true }
+    if (barU <= linU) return linear
+    // près du Soleil, graduations jusqu'au dix-millième d'UA (son rayon vaut 0,005 UA)
+    const helio = rulerTicks((v) => s.helioDistance(v * AU_KM) * pxPerUnit, f.kind === 'star' ? -4 : -2)
+    if (sys) {
+      // règle depuis la planète, limitée à sa sphère d'influence (au-delà, la compression est héliocentrique) ;
+      // elle prend le relais tant que la règle héliocentrique n'a pas de graduation lisible
+      const soiM = sys.soiKm / 1e6
+      const ticks = rulerTicks((v) => (v <= soiM ? s.localDistance(sys.id, v * 1e6) * pxPerUnit : Infinity))
+      if (ticks && (barU <= s.localDistance(sys.id, sys.soiKm) || !helio)) {
+        return { kind: 'ruler', unit: 'Mkm', center: sys.id, centerName: this.universe.node(sys.id)!.def.name, ticks }
+      }
+    }
+    if (helio) return { kind: 'ruler', unit: 'au', center: 'sun', centerName: this.universe.sunNode.def.name, ticks: helio }
+    // tout près d'un petit corps : ses proportions vraies (le Soleil, lui, suit la compression héliocentrique)
+    return f.kind === 'star' ? null : linear
+  }
+
+  credits(): string[] {
+    return this.store.credits()
+  }
+
+  // ------------------------------------------------------------------------------ boucle
+  private loop = (): void => {
+    if (this.disposed) return
+    this.raf = requestAnimationFrame(this.loop)
+    this.realClock.update()
+    this.frame(Math.min(0.1, this.realClock.getDelta()))
+  }
+
+  /** Avance la simulation de n images (débogage / captures). */
+  step(n = 1, dt = 1 / 30): void {
+    for (let i = 0; i < n; i++) this.frame(dt)
+  }
+
+  /** Fait progresser les fondus des calques vers leur état demandé (affiché ou masqué). */
+  private updateLayerWeights(dt: number): LayerWeights {
+    const step = dt / LAYER_FADE_S
+    for (const k of Object.keys(this.layers) as (keyof Layers)[]) {
+      const target = this.layers[k] ? 1 : 0
+      const p = this.layerProgress[k]
+      if (p !== target) this.layerProgress[k] = target > p ? Math.min(1, p + step) : Math.max(0, p - step)
+      const t = this.layerProgress[k]
+      this.layerWeights[k] = t * t * (3 - 2 * t)
+    }
+    return this.layerWeights
+  }
+
+  private frame(dt: number): void {
+    this.time += dt
+    this.clock.advance(dt)
+    const jd = this.clock.jd
+    const scaleChanged = this.scale.update(dt)
+
+    const u = this.universe
+    u.computeEphemerides(jd)
+    u.computeDisplay(this.scale)
+    this.rig.update(dt, this.scale, scaleChanged, this.viewport.w / this.viewport.h)
+    const origin = this.rig.origin
+    const w = this.updateLayerWeights(dt)
+    const pr = this.renderer.getPixelRatio()
+    u.updateViews(this.rig.camera, origin, this.viewport, w, this.scale, this.time, jd, pr)
+
+    _sunOffset.copy(u.sunNode.display).sub(origin)
+    this.belts.update(jd - J2000, this.scale.params.A, this.scale.params.p, _sunOffset, pr, w.belts, w.kuiper)
+    this.starfield.update((this.rig.camera.fov * Math.PI) / 180, pr)
+
+    if (this.pointer.inside && !this.rig.flying) this.setHover(this.pickId(this.pointer.x, this.pointer.y))
+    this.labels.update(
+      u.nodes,
+      this.lang,
+      this.layers.labels,
+      { selected: u.selectedId, hovered: u.hoveredId, focus: u.focusId },
+      this.layers.labels ? this.starfield.names : [],
+      this.rig.camera,
+      this.viewport,
+      (x, y) => u.skyOcclusion(x, y),
+    )
+
+    this.composer.render(dt)
+
+    this.tickAcc += dt
+    if (this.tickAcc > 0.1) {
+      this.tickAcc = 0
+      this.events.onTick?.(jd)
+    }
+  }
+
+  dispose(): void {
+    this.disposed = true
+    cancelAnimationFrame(this.raf)
+    this.ro?.disconnect()
+    // ressources GPU de la scène (géométries, matériaux et leurs textures), puis le magasin de textures
+    this.scene.traverse((o) => {
+      const mesh = o as Mesh
+      mesh.geometry?.dispose()
+      const materials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : []
+      for (const m of materials) {
+        for (const u of Object.values((m as ShaderMaterial).uniforms ?? {})) if (u.value instanceof Texture) u.value.dispose()
+        m.dispose()
+      }
+    })
+    this.scene.environment?.dispose()
+    this.store.dispose()
+    this.composer?.dispose()
+    this.renderer.dispose()
+    this.renderer.domElement.remove()
+  }
+}

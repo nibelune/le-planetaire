@@ -1,0 +1,71 @@
+import { reactive, shallowRef } from 'vue'
+import type { Lang } from '../data/types'
+import type { Engine, NoticeKind, Quality } from '../engine/Engine'
+import type { Layers } from '../engine/layers'
+
+function initialLang(): Lang {
+  try {
+    const saved = localStorage.getItem('solartrek.lang')
+    if (saved === 'fr' || saved === 'en') return saved
+  } catch {
+    /* stockage indisponible */
+  }
+  return navigator.language?.toLowerCase().startsWith('fr') ? 'fr' : navigator.language ? 'en' : 'fr'
+}
+
+/** État applicatif partagé (UI ↔ moteur). Le moteur lui-même reste hors réactivité. */
+export const app = reactive({
+  lang: initialLang() as Lang,
+  progress: 0,
+  introDone: false,
+  jd: 0,
+  playing: true,
+  speedIndex: 3,
+  direction: 1 as 1 | -1,
+  selectedId: null as string | null,
+  focusId: 'sun',
+  hoveredId: null as string | null,
+  scaleMode: 'atlas' as 'atlas' | 'real',
+  quality: 'high' as Quality,
+  /** luminosité relative de la Voie lactée (0 à 2) */
+  milkyWay: 1,
+  layers: {
+    orbits: true,
+    trails: true,
+    labels: true,
+    moons: true,
+    minorMoons: true,
+    belts: true,
+    kuiper: true,
+    comets: true,
+    spacecraft: true,
+    dwarfs: true,
+    satellites: true,
+    satcloud: true,
+  } as Layers,
+  /** flottes du nuage de satellites (chargé en tâche de fond) et leur affichage */
+  fleetList: [] as { id: string; count: number }[],
+  fleets: {} as Record<string, boolean>,
+  swarmCount: 0,
+  /** avis de chargement non bloquants (voir components/Notices.vue) */
+  notices: [] as { id: number; kind: NoticeKind }[],
+  ui: {
+    navOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
+    layersOpen: false,
+    helpOpen: false,
+    creditsOpen: false,
+    searchFocus: 0,
+  },
+})
+
+export const engineRef = shallowRef<Engine | null>(null)
+
+export function setLang(l: Lang): void {
+  app.lang = l
+  document.documentElement.lang = l
+  try {
+    localStorage.setItem('solartrek.lang', l)
+  } catch {
+    /* ignoré */
+  }
+}

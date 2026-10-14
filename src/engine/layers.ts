@@ -1,0 +1,22 @@
+/** Calques d'affichage (état demandé par l'interface). */
+export interface Layers {
+  orbits: boolean
+  /** traînées lumineuses derrière les corps en mouvement */
+  trails: boolean
+  labels: boolean
+  moons: boolean
+  minorMoons: boolean
+  /** ceinture principale, Hildas et troyens de Jupiter */
+  belts: boolean
+  kuiper: boolean
+  comets: boolean
+  spacecraft: boolean
+  dwarfs: boolean
+  /** satellites artificiels remarquables */
+  satellites: boolean
+  /** nuage de tous les satellites actifs */
+  satcloud: boolean
+}
+
+/** Poids animés des calques (0 → 1) : les bascules se font en fondu. */
+export type LayerWeights = { [K in keyof Layers]: number }

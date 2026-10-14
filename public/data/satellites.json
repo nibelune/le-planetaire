@@ -1,0 +1,76 @@
+{
+ "source": "CelesTrak GP (active)",
+ "refEpoch": 2461328.8796922686,
+ "count": 16715,
+ "stride": 11,
+ "classes": [
+  "leo",
+  "meo",
+  "geo",
+  "heo"
+ ],
+ "counts": [
+  15903,
+  205,
+  562,
+  45
+ ],
+ "fleets": [
+  {
+   "id": "starlink",
+   "count": 11127
+  },
+  {
+   "id": "oneweb",
+   "count": 651
+  },
+  {
+   "id": "kuiper",
+   "count": 391
+  },
+  {
+   "id": "qianfan",
+   "count": 257
+  },
+  {
+   "id": "guowang",
+   "count": 234
+  },
+  {
+   "id": "gps",
+   "count": 40
+  },
+  {
+   "id": "galileo",
+   "count": 32
+  },
+  {
+   "id": "glonass",
+   "count": 29
+  },
+  {
+   "id": "beidou",
+   "count": 55
+  },
+  {
+   "id": "iridium",
+   "count": 80
+  },
+  {
+   "id": "globalstar",
+   "count": 36
+  },
+  {
+   "id": "planet",
+   "count": 117
+  },
+  {
+   "id": "geo",
+   "count": 551
+  },
+  {
+   "id": "others",
+   "count": 3115
+  }
+ ]
+}

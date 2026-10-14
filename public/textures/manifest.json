@@ -1,0 +1,332 @@
+{
+ "sun": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/sun.jpg",
+  "hi": "textures/hi/sun.jpg"
+ },
+ "mercury": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/mercury.jpg",
+  "hi": "textures/hi/mercury.jpg",
+  "thumb": "textures/thumb/mercury.jpg"
+ },
+ "venus": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/venus.jpg",
+  "hi": "textures/hi/venus.jpg",
+  "thumb": "textures/thumb/venus.jpg"
+ },
+ "venus_atmosphere": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/venus_atmosphere.jpg",
+  "hi": "textures/hi/venus_atmosphere.jpg",
+  "thumb": "textures/thumb/venus_atmosphere.jpg"
+ },
+ "earth": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/earth.jpg",
+  "hi": "textures/hi/earth.jpg",
+  "thumb": "textures/thumb/earth.jpg"
+ },
+ "earth_night": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/earth_night.jpg",
+  "hi": "textures/hi/earth_night.jpg",
+  "thumb": "textures/thumb/earth_night.jpg"
+ },
+ "earth_clouds": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/earth_clouds.jpg",
+  "hi": "textures/hi/earth_clouds.jpg",
+  "thumb": "textures/thumb/earth_clouds.jpg"
+ },
+ "earth_specular": {
+  "credits": [
+   "three.js examples — MIT (d’après NASA)"
+  ],
+  "lo": "textures/earth_specular.jpg",
+  "thumb": "textures/thumb/earth_specular.jpg"
+ },
+ "earth_normal": {
+  "credits": [
+   "three.js examples — MIT (d’après NASA)"
+  ],
+  "lo": "textures/earth_normal.jpg",
+  "thumb": "textures/thumb/earth_normal.jpg"
+ },
+ "moon": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/moon.jpg",
+  "hi": "textures/hi/moon.jpg",
+  "thumb": "textures/thumb/moon.jpg"
+ },
+ "mars": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/mars.jpg",
+  "hi": "textures/hi/mars.jpg",
+  "thumb": "textures/thumb/mars.jpg"
+ },
+ "jupiter": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/jupiter.jpg",
+  "hi": "textures/hi/jupiter.jpg",
+  "thumb": "textures/thumb/jupiter.jpg"
+ },
+ "saturn": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/saturn.jpg",
+  "hi": "textures/hi/saturn.jpg",
+  "thumb": "textures/thumb/saturn.jpg"
+ },
+ "saturn_ring": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/saturn_ring.png",
+  "hi": "textures/hi/saturn_ring.png"
+ },
+ "uranus": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/uranus.jpg",
+  "thumb": "textures/thumb/uranus.jpg"
+ },
+ "neptune": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (données NASA)"
+  ],
+  "lo": "textures/neptune.jpg",
+  "thumb": "textures/thumb/neptune.jpg"
+ },
+ "milkyway": {
+  "credits": [
+   "ESO / S. Brunier — CC BY 4.0 (panorama de la Voie lactée)"
+  ],
+  "lo": "textures/milkyway.jpg",
+  "hi": "textures/hi/milkyway.jpg",
+  "sky": {
+   "frame": "galactic",
+   "southUp": false,
+   "gain": 0.55,
+   "warm": 0
+  }
+ },
+ "io": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/io.jpg",
+  "hi": "textures/hi/io.jpg",
+  "thumb": "textures/thumb/io.jpg"
+ },
+ "europa": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/europa.jpg",
+  "hi": "textures/hi/europa.jpg",
+  "thumb": "textures/thumb/europa.jpg"
+ },
+ "ganymede": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/ganymede.jpg",
+  "hi": "textures/hi/ganymede.jpg",
+  "thumb": "textures/thumb/ganymede.jpg"
+ },
+ "callisto": {
+  "credits": [
+   "Björn Jónsson — d’après NASA/JPL (Voyager, Galileo)"
+  ],
+  "lo": "textures/callisto.jpg",
+  "thumb": "textures/thumb/callisto.jpg"
+ },
+ "mimas": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/mimas.jpg",
+  "hi": "textures/hi/mimas.jpg",
+  "thumb": "textures/thumb/mimas.jpg"
+ },
+ "enceladus": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/enceladus.jpg",
+  "hi": "textures/hi/enceladus.jpg",
+  "thumb": "textures/thumb/enceladus.jpg"
+ },
+ "tethys": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/tethys.jpg",
+  "hi": "textures/hi/tethys.jpg",
+  "thumb": "textures/thumb/tethys.jpg"
+ },
+ "dione": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/dione.jpg",
+  "hi": "textures/hi/dione.jpg",
+  "thumb": "textures/thumb/dione.jpg"
+ },
+ "rhea": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/rhea.jpg",
+  "hi": "textures/hi/rhea.jpg",
+  "thumb": "textures/thumb/rhea.jpg"
+ },
+ "titan": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/titan.jpg",
+  "hi": "textures/hi/titan.jpg",
+  "thumb": "textures/thumb/titan.jpg"
+ },
+ "iapetus": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/iapetus.jpg",
+  "hi": "textures/hi/iapetus.jpg",
+  "thumb": "textures/thumb/iapetus.jpg"
+ },
+ "phoebe": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/phoebe.jpg",
+  "hi": "textures/hi/phoebe.jpg",
+  "thumb": "textures/thumb/phoebe.jpg"
+ },
+ "miranda": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/miranda.jpg",
+  "thumb": "textures/thumb/miranda.jpg"
+ },
+ "ariel": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/ariel.jpg",
+  "thumb": "textures/thumb/ariel.jpg"
+ },
+ "umbriel": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/umbriel.jpg",
+  "hi": "textures/hi/umbriel.jpg",
+  "thumb": "textures/thumb/umbriel.jpg"
+ },
+ "titania": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/titania.jpg",
+  "thumb": "textures/thumb/titania.jpg"
+ },
+ "oberon": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/oberon.jpg",
+  "thumb": "textures/thumb/oberon.jpg"
+ },
+ "triton": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/triton.jpg",
+  "hi": "textures/hi/triton.jpg",
+  "thumb": "textures/thumb/triton.jpg"
+ },
+ "pluto": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/pluto.jpg",
+  "hi": "textures/hi/pluto.jpg",
+  "thumb": "textures/thumb/pluto.jpg"
+ },
+ "charon": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/charon.jpg",
+  "hi": "textures/hi/charon.jpg",
+  "thumb": "textures/thumb/charon.jpg"
+ },
+ "ceres": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/ceres.jpg",
+  "hi": "textures/hi/ceres.jpg",
+  "thumb": "textures/thumb/ceres.jpg"
+ },
+ "vesta": {
+  "credits": [
+   "Steve Albers / NOAA SOS — d’après NASA/JPL/USGS"
+  ],
+  "lo": "textures/vesta.jpg",
+  "hi": "textures/hi/vesta.jpg",
+  "thumb": "textures/thumb/vesta.jpg"
+ },
+ "eris": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (texture artistique)"
+  ],
+  "lo": "textures/eris.jpg",
+  "hi": "textures/hi/eris.jpg",
+  "thumb": "textures/thumb/eris.jpg"
+ },
+ "haumea": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (texture artistique)"
+  ],
+  "lo": "textures/haumea.jpg",
+  "hi": "textures/hi/haumea.jpg",
+  "thumb": "textures/thumb/haumea.jpg"
+ },
+ "makemake": {
+  "credits": [
+   "Solar System Scope — CC BY 4.0 (texture artistique)"
+  ],
+  "lo": "textures/makemake.jpg",
+  "hi": "textures/hi/makemake.jpg",
+  "thumb": "textures/thumb/makemake.jpg"
+ }
+}
