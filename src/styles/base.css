@@ -100,6 +100,9 @@ input {
   pointer-events: none;
   overflow: hidden;
   contain: strict;
+  /* noms dans la scène : jamais sélectionnés (double-clic sur un corps, glisser, tout sélectionner) */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 .lbl {
