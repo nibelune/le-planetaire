@@ -123,6 +123,8 @@ export class Universe {
         this.orbitsGroup.add(node.craft.path, node.craft.localPath)
         continue
       }
+      // frontières de l'héliosphère : dessinées par Heliosphere (moteur), sans vue propre
+      if (d.kind === 'region') continue
       if (d.kind === 'lander') {
         node.lander = new LanderView(d, this.resolution)
         this.root.add(node.lander.group)

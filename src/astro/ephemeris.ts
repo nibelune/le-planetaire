@@ -67,6 +67,9 @@ export function relativePosition(def: BodyDef, jd: number, out: Vector3, tracks?
       return true
     case 'spacecraft':
       return tracks ? tracks.position(e.id, jd, out) : false
+    case 'region':
+      out.set(0, 0, 0)
+      return true
     case 'surface': {
       // point de l'ellipsoïde du parent, tourné avec lui
       const b = e.body

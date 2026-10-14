@@ -7,6 +7,7 @@ import { orbitFromMeanElements, type Orbit } from '../astro/kepler'
 import { COMETS } from './comets'
 import { EXTRA_MOONS, FRENCH_NAMES, MAJOR_MOONS } from './moons'
 import { DWARFS_AND_MINOR, PLANETS, SUN } from './planets'
+import { SHELL_COLORS } from '../astro/heliosphere'
 import { landerSince } from '../astro/surface'
 import { LANDERS } from './landers'
 import { SATELLITES } from './satellites'
@@ -356,6 +357,28 @@ function buildCatalog(): BodyDef[] {
         info: { massKg: l.massKg, launch: l.launch, agency: l.agency },
       })
     }
+  }
+
+  // Frontières de l'héliosphère : régions centrées sur le Soleil (forme et rendu : astro/heliosphere.ts)
+  const regions: [string, { fr: string; en: string }][] = [
+    ['termination', { fr: 'Choc terminal', en: 'Termination shock' }],
+    ['heliopause', { fr: 'Héliopause', en: 'Heliopause' }],
+  ]
+  for (const [id, name] of regions) {
+    defs.push({
+      id,
+      kind: 'region',
+      name,
+      parent: 'sun',
+      radiusKm: 0,
+      major: false,
+      priority: 2,
+      color: SHELL_COLORS[id as keyof typeof SHELL_COLORS],
+      ephem: { type: 'region' },
+      rotation: { type: 'none' },
+      surface: { model: 'rock' },
+      info: {},
+    })
   }
 
   // Couleur des satellites héritée du parent, liens parent → enfants

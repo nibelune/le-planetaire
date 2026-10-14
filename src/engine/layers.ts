@@ -18,6 +18,8 @@ export interface Layers {
   satcloud: boolean
   /** engins posés sur Mars : rovers, atterrisseurs, hélicoptère */
   landers: boolean
+  /** frontières de l'héliosphère (choc terminal, héliopause) */
+  heliosphere: boolean
 }
 
 /** Poids animés des calques (0 → 1) : les bascules se font en fondu. */

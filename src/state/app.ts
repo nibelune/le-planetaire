@@ -43,6 +43,7 @@ export const app = reactive({
     satellites: true,
     satcloud: true,
     landers: true,
+    heliosphere: true,
   } as Layers,
   /** flottes du nuage de satellites (chargé en tâche de fond) et leur affichage */
   fleetList: [] as { id: string; count: number }[],

@@ -13,6 +13,7 @@ const MIN_PX: Record<string, (r: number) => number> = {
   spacecraft: () => 0,
   satellite: () => 0,
   lander: () => 0,
+  region: () => 0,
 }
 const DEFAULT_MIN_PX = () => 1
 

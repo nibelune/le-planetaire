@@ -7,8 +7,10 @@ import { SpacecraftTracks } from '../astro/spacecraft'
 import { setOfficialTracks } from '../astro/surface'
 import { fetchOk } from '../data/load'
 import { SimClock } from '../astro/time'
+import { BODY_BY_ID } from '../data/catalog'
 import type { Lang, Localized } from '../data/types'
 import { Belts } from '../objects/Belts'
+import { Heliosphere } from '../objects/Heliosphere'
 import { SatelliteSwarm } from '../objects/SatelliteSwarm'
 import { lineResolution } from '../objects/FatLine'
 import { Starfield } from '../objects/Starfield'
@@ -65,8 +67,9 @@ export class Engine {
   rig!: CameraRig
   starfield!: Starfield
   belts!: Belts
+  heliosphere!: Heliosphere
   labels!: LabelLayer
-  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true, landers: true }
+  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true, landers: true, heliosphere: true }
   /** avancement linéaire de chaque fondu de calque, et poids adoucis qui en découlent */
   private layerProgress = Object.fromEntries(Object.keys(this.layers).map((k) => [k, 1])) as LayerWeights
   private layerWeights = { ...this.layerProgress }
@@ -133,6 +136,8 @@ export class Engine {
     this.scene.add(this.universe.root)
     this.belts = new Belts(this.quality)
     for (const b of this.belts.all) this.scene.add(b)
+    this.heliosphere = new Heliosphere()
+    this.scene.add(this.heliosphere.group)
     this.rig = new CameraRig(this.renderer.domElement, this.universe.sunNode)
     this.rig.setInsets(...this.insets)
     this.rig.onFocusChange = (n) => {
@@ -230,11 +235,18 @@ export class Engine {
 
   /**
    * Corps sous le pointeur : d'abord une étiquette affichée (dessinée par-dessus la scène),
-   * puis un disque ou un point, enfin une orbite ou une trajectoire. Les étiquettes restent transparentes
-   * aux événements, si bien qu'un glisser commencé sur un nom fait toujours tourner la vue.
+   * puis un disque ou un point, une orbite ou une trajectoire, enfin le liseré d'une frontière de l'héliosphère.
+   * Les étiquettes restent transparentes aux événements, si bien qu'un glisser commencé sur un nom fait
+   * toujours tourner la vue.
    */
   private pickId(x: number, y: number): string | null {
-    return this.labels.hit(x, y) ?? this.universe.pick(x, y)?.id ?? this.universe.pickPath(x, y)?.id ?? null
+    return (
+      this.labels.hit(x, y) ??
+      this.universe.pick(x, y)?.id ??
+      this.universe.pickPath(x, y)?.id ??
+      this.heliosphere.pick(x, y, this.rig.camera, this.viewport) ??
+      null
+    )
   }
 
   /** Survol depuis l'interface (liste des corps célestes) : mêmes effets que le survol dans la scène. */
@@ -476,6 +488,7 @@ export class Engine {
 
     _sunOffset.copy(u.sunNode.display).sub(origin)
     this.belts.update(jd - J2000, this.scale.params.A, this.scale.params.p, _sunOffset, pr, w.belts, w.kuiper)
+    this.heliosphere.update(_sunOffset, this.rig.camera.position, this.scale.params.A, this.scale.params.p, this.scale.version, w.heliosphere, { selected: u.selectedId, hovered: u.hoveredId }, dt)
     this.starfield.update((this.rig.camera.fov * Math.PI) / 180, pr)
 
     if (this.pointer.inside && !this.rig.flying) this.setHover(this.pickId(this.pointer.x, this.pointer.y))
@@ -488,6 +501,7 @@ export class Engine {
       this.rig.camera,
       this.viewport,
       (x, y) => u.skyOcclusion(x, y),
+      this.heliosphere.labels.map((l) => ({ key: l.kind, text: BODY_BY_ID.get(l.kind)?.name[this.lang] ?? l.kind, pos: l.pos, opacity: l.opacity })),
     )
 
     this.composer.render(dt)

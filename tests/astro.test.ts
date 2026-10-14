@@ -315,7 +315,7 @@ describe('Étapes de rendu (sans WebGL)', () => {
     Object.assign(earth, { pxPerUnit: 100, displayRadius: 0.1, baseRadius: 0.05 }) // grossie : 10 px
     earth.display.set(0, 0, 0)
     moon.display.set(0.05, 0, 0) // 5 px du centre : noyée dans le disque
-    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1, landers: 1 }
+    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1, landers: 1, heliosphere: 1 }
     computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, () => 0)
     expect(moon.fade).toBe(0)
     moon.display.set(1, 0, 0) // bien séparée
@@ -397,3 +397,26 @@ describe('Engins posés sur Mars', () => {
   })
 })
 
+describe('Héliosphère', () => {
+  it('les traversées de Voyager 1 et 2 sont sur les frontières ajustées', async () => {
+    const { fitShell, shellRadius } = await import('../src/astro/heliosphere')
+    const { eclipticToScene } = await import('../src/astro/frames')
+    const ecl = eclipticToScene()
+    const dir = (lon: number, lat: number) => {
+      const l = (lon * Math.PI) / 180
+      const b = (lat * Math.PI) / 180
+      return new Vector3(Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)).applyMatrix3(ecl).normalize()
+    }
+    const ts = fitShell('termination')
+    const hp = fitShell('heliopause')
+    expect(shellRadius(ts, dir(253.0, 34.71))).toBeCloseTo(94.03, 6)
+    expect(shellRadius(ts, dir(288.65, -31.61))).toBeCloseTo(83.66, 6)
+    expect(shellRadius(hp, dir(254.88, 34.95))).toBeCloseTo(121.61, 6)
+    expect(shellRadius(hp, dir(290.08, -36.5))).toBeCloseTo(119.02, 6)
+    // formes plausibles : nez du choc terminal vers 80 UA, de l'héliopause vers 110 UA, queue plus lointaine
+    expect(ts.nose).toBeGreaterThan(70)
+    expect(ts.nose).toBeLessThan(95)
+    expect(hp.nose).toBeGreaterThan(100)
+    expect(hp.nose).toBeLessThan(125)
+  })
+})

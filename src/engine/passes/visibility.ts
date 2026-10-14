@@ -34,6 +34,8 @@ export function computeVisibility(
       // engins posés : seulement quand l'astre est assez grand à l'écran pour les situer
       const parentPx = n.parent.displayRadius * n.parent.pxPerUnit
       f *= layers.landers * smoothstep(45, 110, parentPx)
+    } else if (d.kind === 'region') {
+      f *= layers.heliosphere
     } else if (d.kind === 'comet') {
       f *= layers.comets
     } else if (d.kind === 'spacecraft') {

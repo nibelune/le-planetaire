@@ -4,7 +4,7 @@ import type { Matrix3 } from 'three'
 export type Lang = 'fr' | 'en'
 export type Localized = { fr: string; en: string }
 
-export type BodyKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'kbo' | 'comet' | 'spacecraft' | 'satellite' | 'lander'
+export type BodyKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'kbo' | 'comet' | 'spacecraft' | 'satellite' | 'lander' | 'region'
 
 /** rôle d'un satellite artificiel */
 export type SatelliteRole = 'station' | 'telescope' | 'observation' | 'weather' | 'navigation'
@@ -24,6 +24,8 @@ export type EphemSource =
   | { type: 'spacecraft'; id: string }
   /** Engin posé à la surface du parent `body` (position selon la date : voir astro/surface.ts) */
   | { type: 'surface'; id: string; body: BodyDef }
+  /** Région de l'espace centrée sur le Soleil (frontières de l'héliosphère : astro/heliosphere.ts) */
+  | { type: 'region' }
 
 export type RotationSource =
   | { type: 'ae'; body: AePlanet | 'Sun' | 'Moon' }

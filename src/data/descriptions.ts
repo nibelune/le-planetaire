@@ -368,4 +368,13 @@ export const DESCRIPTIONS: Record<string, Localized> = {
     en: "China's first Mars rover, Zhurong rolled off the Tianwen-1 lander on 22 May 2021 in southern Utopia Planitia. It drove 1.9 km probing the subsurface with its radar, which revealed layers of sediment. Put into hibernation for the winter in May 2022, it never woke up, probably covered in dust. Its route is simplified here.",
   },
 
+  // Frontières de l'héliosphère
+  termination: {
+    fr: "Au choc terminal, le vent solaire, qui file à quelque 400 km/s, devient brutalement subsonique en butant sur la pression du gaz interstellaire : il ralentit, se comprime et s'échauffe. Voyager 1 l'a franchi en décembre 2004 à 94 UA, Voyager 2 en août 2007 à 84 UA, signe que la bulle n'est pas symétrique. Au-delà s'étend l'héliogaine, où le vent solaire ralenti et turbulent s'écoule vers la queue. La forme montrée ici est un modèle simplifié, ajusté sur ces deux traversées.",
+    en: "At the termination shock the solar wind, rushing out at some 400 km/s, abruptly turns subsonic as it runs into the pressure of interstellar gas: it slows, compresses and heats up. Voyager 1 crossed it in December 2004 at 94 AU, Voyager 2 in August 2007 at 84 AU, a sign that the bubble is not symmetric. Beyond lies the heliosheath, where the slowed, turbulent solar wind flows back towards the tail. The shape shown here is a simplified model fitted to these two crossings.",
+  },
+  heliopause: {
+    fr: "L'héliopause sépare le vent solaire du gaz interstellaire : c'est là que s'arrête, au sens physique, le domaine du Soleil. Voyager 1 l'a traversée le 25 août 2012 à 121,6 UA, devenant le premier objet humain à entrer dans l'espace interstellaire ; Voyager 2 l'a suivie le 5 novembre 2018 à 119 UA. Son nez fait face au vent interstellaire, venu de la direction du Scorpion et d'Ophiuchus ; sa queue, encore mal connue, s'étire à l'opposé. La forme montrée ici est un modèle simplifié, ajusté sur les traversées des deux sondes.",
+    en: "The heliopause separates the solar wind from interstellar gas: in physical terms it is where the Sun's domain ends. Voyager 1 crossed it on 25 August 2012 at 121.6 AU, becoming the first human-made object to enter interstellar space; Voyager 2 followed on 5 November 2018 at 119 AU. Its nose faces the interstellar wind, which blows from the direction of Scorpius and Ophiuchus; its tail, still poorly known, stretches the opposite way. The shape shown here is a simplified model fitted to the two probes' crossings.",
+  },
 }

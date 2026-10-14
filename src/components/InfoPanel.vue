@@ -5,8 +5,9 @@ import { AU_KM, EARTH_EQ_RADIUS_KM, EARTH_RADIUS_KM } from '../astro/constants'
 import { COMET_ACTIVE, COMET_WEAK, cometActivity } from '../objects/CometView'
 import { meanMotion } from '../astro/kepler'
 import { bodyOrientation } from '../astro/ephemeris'
+import { CROSSINGS, fitShell, NORTH, shellRadius, type ShellKind } from '../astro/heliosphere'
 import { landerEnd, landerState, surfaceVector } from '../astro/surface'
-import { dateFromJd } from '../astro/time'
+import { dateFromJd, jdFromDate } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
 import { LANDER_BY_ID } from '../data/landers'
 import { tr } from '../i18n'
@@ -36,7 +37,7 @@ const live = computed(() => {
   return {
     valid: n.valid,
     sun: n.valid && d.kind !== 'star' && !sat ? n.helio.length() : null,
-    earth: d.id !== 'earth' && !sat ? e.earthDistanceKm(d.id) : null,
+    earth: d.id !== 'earth' && !sat && d.kind !== 'region' ? e.earthDistanceKm(d.id) : null,
     speed: d.kind === 'spacecraft' || d.kind === 'comet' ? speedOf(d.id) : null,
     altitude: sat && n.valid ? n.rel.length() - EARTH_RADIUS_KM : null,
     // comètes : activité selon la distance au Soleil (même loi que le rendu de la chevelure et des queues)
@@ -85,7 +86,8 @@ const rows = computed<Row[]>(() => {
   const out: Row[] = []
   const lv = live.value
   if (d.kind === 'lander') out.push(...landerRows(d.id))
-  if (d.kind !== 'spacecraft' && d.kind !== 'satellite' && d.kind !== 'lander') {
+  if (d.kind === 'region') out.push(...regionRows(d.id as ShellKind))
+  if (d.kind !== 'spacecraft' && d.kind !== 'satellite' && d.kind !== 'lander' && d.kind !== 'region') {
     const r = d.radii
     const triaxial = r && r[0] !== r[2]
     const oblate = r && r[0] === r[2] && r[0] !== r[1]
@@ -178,6 +180,41 @@ function landerRows(id: string): Row[] {
   return out
 }
 
+/** Fiche d'une frontière de l'héliosphère : distances (modèle ajusté) et traversées des sondes Voyager. */
+function regionRows(kind: ShellKind): Row[] {
+  const L = app.lang
+  const t = tr.value.data
+  const m = fitShell(kind)
+  const fem = kind === 'heliopause'
+  const south = shellRadius(m, NORTH.clone().negate())
+  const north = shellRadius(m, NORTH)
+  const out: Row[] = [
+    { k: t.noseDistance, v: distanceKm(L, m.nose * AU_KM) },
+    { k: t.flankDistance, v: `${num(L, Math.min(south, north), 0)} – ${distanceKm(L, Math.max(south, north) * AU_KM)}` },
+  ]
+  for (const c of CROSSINGS[kind]) {
+    const probe = BODY_BY_ID.get(c.probe)?.name[L] ?? c.probe
+    out.push({ k: t.crossedBy(probe, fem), v: `${formatDate(L, new Date(c.date + 'T00:00:00Z'), false)} · ${distanceKm(L, c.au * AU_KM)}` })
+  }
+  out.push({ k: t.lightFromSun, v: lightTime(L, m.nose * AU_KM) })
+  return out
+}
+
+/** Frontière de l'héliosphère : aller voir chaque sonde la franchir (date réglée, bulle cadrée de profil). */
+const crossings = computed(() => {
+  const d = def.value
+  if (!d || d.kind !== 'region') return []
+  const kind = d.id as ShellKind
+  return CROSSINGS[kind].map((c) => ({
+    key: c.probe,
+    jd: jdFromDate(new Date(c.date + 'T12:00:00Z')),
+    text: tr.value.regionGo(BODY_BY_ID.get(c.probe)?.name[app.lang] ?? c.probe, formatDate(app.lang, new Date(c.date + 'T00:00:00Z'), false), kind === 'heliopause'),
+  }))
+})
+function goCrossing(jd: number) {
+  if (def.value) engineRef.value?.travelTo(def.value.id, jd)
+}
+
 const atmosphere = computed(() => {
   const a = def.value?.info.atmosphere
   if (!a) return null
@@ -246,12 +283,15 @@ function goParent() {
       </header>
 
       <div class="scroll content">
-        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander'" :def="def" />
+        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander' && def.kind !== 'region'" :def="def" />
         <p v-if="desc" class="desc display">{{ desc }}</p>
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
         <button v-if="passage" class="travel" @click="goPassage">
           <Icon name="calendar" :size="15" />{{ passage.past ? tr.cometGo(passage.date) : tr.cometGoNext(passage.date) }}
         </button>
+        <div v-if="crossings.length" class="travels">
+          <button v-for="c in crossings" :key="c.key" class="travel" @click="goCrossing(c.jd)"><Icon name="calendar" :size="15" />{{ c.text }}</button>
+        </div>
 
         <dl class="grid">
           <template v-for="r in rows" :key="r.k">
@@ -275,6 +315,16 @@ function goParent() {
 </template>
 
 <style scoped>
+/* frontière de l'héliosphère : un bouton par traversée */
+.travels {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0 0 16px;
+}
+.travels .travel {
+  margin: 0;
+}
 /* comète : voyage jusqu'à son passage au périhélie */
 .travel {
   display: inline-flex;

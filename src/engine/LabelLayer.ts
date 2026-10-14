@@ -22,6 +22,15 @@ interface LabelEl {
   w: number
 }
 
+/** Nom d'une région de l'espace (frontières de l'héliosphère), à une position de la scène. */
+export interface RegionLabel {
+  key: string
+  text: string
+  /** position relative à l'origine flottante */
+  pos: Vector3
+  opacity: number
+}
+
 interface Rect {
   x0: number
   y0: number
@@ -48,6 +57,7 @@ const smooth = (a: number, b: number, x: number) => {
 export class LabelLayer {
   private labels = new Map<string, LabelEl>()
   private stars = new Map<string, LabelEl>()
+  private regions = new Map<string, LabelEl>()
   private reticle: HTMLDivElement
   private hoverRing: HTMLDivElement
   private placed: Rect[] = []
@@ -159,6 +169,7 @@ export class LabelLayer {
     }
     for (const l of this.labels.values()) step(l)
     for (const l of this.stars.values()) step(l)
+    for (const l of this.regions.values()) step(l)
   }
 
   /** Zones d'interface (panneaux) où aucune étiquette ne doit apparaître. */
@@ -184,6 +195,7 @@ export class LabelLayer {
     camera: PerspectiveCamera,
     viewport: { w: number; h: number },
     skyOcclusion: (x: number, y: number) => number = () => 0,
+    regions: RegionLabel[] = [],
   ): void {
     const now = performance.now()
     const dt = Math.min(0.1, Math.max(0, (now - this.lastUpdate) / 1000))
@@ -197,7 +209,8 @@ export class LabelLayer {
       const forced = n.id === ids.selected || n.id === ids.hovered
       const huge = n.sr > viewport.h * 0.3
       const inFrame = n.sx > -50 && n.sx < viewport.w + 50 && n.sy > -20 && n.sy < viewport.h + 20
-      if (!huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && (enabled || forced) && inFrame) {
+      // régions (héliosphère) : nommées à part, sur leur enveloppe
+      if (n.kind !== 'region' && !huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && (enabled || forced) && inFrame) {
         candidates.push(n)
       } else {
         const l = this.labels.get(n.id)
@@ -282,6 +295,41 @@ export class LabelLayer {
       this.show(l, x, y, '', 1 - occ)
     }
 
+    // frontières de l'héliosphère : nom posé sur le flanc de chaque enveloppe
+    for (const l of this.regions.values()) l.target = 0
+    for (const r of regions) {
+      let l = this.regions.get(r.key)
+      _v.copy(r.pos).project(camera)
+      const on = enabled && r.opacity > 0.25 && _v.z < 1 && Math.abs(_v.x) < 0.95 && Math.abs(_v.y) < 0.95
+      if (!on) {
+        if (l) this.hide(l)
+        continue
+      }
+      if (!l) {
+        l = this.makeLabel('lbl region', r.text)
+        this.regions.set(r.key, l)
+      }
+      if (l.text.textContent !== r.text) {
+        l.text.textContent = r.text
+        l.w = 0
+      }
+      const sx = (_v.x * 0.5 + 0.5) * viewport.w
+      const sy = (-_v.y * 0.5 + 0.5) * viewport.h
+      if (!l.w && l.displayed) l.w = l.el.offsetWidth
+      const w = l.w || r.text.length * 7.5 + 8
+      const rect = { x0: sx - w / 2, y0: sy - 8, x1: sx + w / 2, y1: sy + 8 }
+      if (this.overlaps(rect)) {
+        this.hide(l, sx - w / 2, sy - 8)
+        continue
+      }
+      this.placed.push(rect)
+      const cls = (r.key === ids.selected ? 's' : '') + (r.key === ids.hovered ? 'h' : '')
+      const op = Math.min(1, r.opacity)
+      // cliquable (fiche de la frontière) une fois lisible
+      if (op >= 0.35 && l.alpha > 0.25) this.hits.push({ id: r.key, x0: rect.x0 - 3, y0: rect.y0 - 3, x1: rect.x1 + 3, y1: rect.y1 + 3 })
+      this.show(l, sx - w / 2, sy - 8, cls, op)
+    }
+
     this.animate(dt)
     this.placeReticle(this.reticle, nodes.find((n) => n.id === (ids.selected ?? ids.focus)))
     this.placeReticle(this.hoverRing, ids.hovered && ids.hovered !== ids.selected ? nodes.find((n) => n.id === ids.hovered) : undefined)
@@ -303,7 +351,7 @@ export class LabelLayer {
   }
 
   private placeReticle(el: HTMLDivElement, n: BodyNode | undefined): void {
-    if (!n || !n.onScreen || n.occlusion >= 0.995 || n.fade < 0.2 || n.kind === 'star' || n.sr > 90) {
+    if (!n || !n.onScreen || n.occlusion >= 0.995 || n.fade < 0.2 || n.kind === 'star' || n.kind === 'region' || n.sr > 90) {
       el.style.display = 'none'
       return
     }

@@ -24,6 +24,7 @@ const sections = computed(() => [
   { key: 'spacecraft', items: byKind('spacecraft') },
   { key: 'satellites', items: byKind('satellite') },
   { key: 'landers', items: byKind('lander') },
+  { key: 'heliosphere', items: byKind('region') },
 ])
 
 /** satellites de chaque corps, triés par distance — le catalogue est figé : calculé une seule fois */
@@ -368,6 +369,12 @@ ul {
   height: 5px;
   border-radius: 1px;
   background: linear-gradient(90deg, var(--c) 0 35%, transparent 35% 42%, color-mix(in srgb, var(--c) 100%, white 35%) 42% 58%, transparent 58% 65%, var(--c) 65%);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--c) 40%, transparent);
+}
+/* frontière de l'héliosphère : anneau */
+.swatch.region {
+  background: none;
+  border: 1.5px solid var(--c);
   box-shadow: 0 0 6px color-mix(in srgb, var(--c) 40%, transparent);
 }
 /* engin posé : petit triangle */

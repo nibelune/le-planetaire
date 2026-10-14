@@ -219,6 +219,16 @@ input {
   color: var(--text-3);
 }
 
+/* frontières de l'héliosphère : italiques espacées, comme un nom de région sur une carte */
+.lbl.region {
+  font-family: var(--font-display);
+  font-style: italic;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: none;
+  color: rgba(196, 210, 255, 0.62);
+}
+
 .lbl.star {
   font-family: var(--font-display);
   font-style: italic;

@@ -1,6 +1,7 @@
 import { PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { AU_KM, EARTH_RADIUS_KM } from '../astro/constants'
+import { fitShell, NORTH, NOSE, shellRadius, type ShellKind } from '../astro/heliosphere'
 import { SATELLITES } from '../data/satellites'
 import { SPACECRAFT } from '../data/spacecraft'
 import { COMET_WEAK, cometActivity } from '../objects/CometView'
@@ -138,6 +139,8 @@ export class CameraRig {
       const meta = d.kind === 'spacecraft' ? SPACECRAFT.find((s) => s.id === d.id) : SATELLITES.find((s) => s.id === d.id)
       return scale.radius((meta?.frameM ?? 3) / 1000) * 3.2
     }
+    // frontière de l'héliosphère : la bulle entière, nez et départ de la queue compris
+    if (d.kind === 'region') return scale.helioDistance(shellRadius(fitShell(d.id as ShellKind), NORTH) * AU_KM) * 6.4 * Math.sqrt(portrait)
     // engin posé : la région alentour (un cratère et ses abords)
     if (d.kind === 'lander') return scale.radius(LANDER_VIEW_KM) * Math.sqrt(portrait)
     // comète active : chevelure et queues ; éteinte (loin du Soleil) : cadrée sur son noyau, comme un astéroïde
@@ -150,6 +153,8 @@ export class CameraRig {
   /** Direction d'arrivée : vue de trois quarts, côté éclairé. */
   private arrivalDir(n: BodyNode, sun: BodyNode, out: Vector3): Vector3 {
     if (n.def.kind === 'star') return out.set(0.15, 0.42, 1).normalize()
+    // héliosphère : de profil, un peu au-dessus de l'écliptique (le nez d'un côté, la queue de l'autre)
+    if (n.def.kind === 'region') return out.copy(UP).cross(NOSE).normalize().multiplyScalar(0.94).addScaledVector(UP, 0.34).normalize()
     // engin posé : depuis le sud, le nord de l'astre vers le haut de l'image
     if (n.def.kind === 'lander' && n.parent) {
       const normal = _a.subVectors(n.display, n.parent.display).normalize()
@@ -241,6 +246,7 @@ export class CameraRig {
   private referenceLength(scale: ScaleModel): number {
     const n = this.focus
     if (n.def.kind === 'star') return this.sunClose ? n.baseRadius : scale.helioDistance(5 * AU_KM)
+    if (n.def.kind === 'region') return scale.helioDistance(100 * AU_KM)
     return n.baseRadius
   }
 
@@ -297,9 +303,12 @@ export class CameraRig {
           ? this.focus.baseRadius * 0.3
           : kind === 'lander'
             ? scale.radius(LANDER_MIN_KM)
+            : kind === 'region'
+              ? scale.helioDistance(AU_KM)
             : this.focus.displayRadius * (this.focus.view?.eqFactor ?? 1) * 1.12
     this.controls.minDistance = Math.max(1e-7, minR)
-    this.controls.maxDistance = scale.helioDistance(2000 * AU_KM)
+    // assez loin pour embrasser l'héliosphère entière, queue comprise
+    this.controls.maxDistance = scale.helioDistance(12000 * AU_KM)
     if (!this.flight) this.controls.update(dt)
     // au-dessus d'un engin posé, la caméra ne passe jamais sous la surface de l'astre
     const ground = kind === 'lander' ? this.focus.parent : null

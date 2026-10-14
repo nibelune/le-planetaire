@@ -61,7 +61,8 @@ export function pickNode(nodes: BodyNode[], x: number, y: number): BodyNode | nu
   let best: BodyNode | null = null
   let bestScore = Infinity
   for (const n of nodes) {
-    if (!n.onScreen || n.fade < 0.3 || n.occluded) continue
+    // régions (héliosphère) : centrées sur le Soleil, désignées par leur liseré ou leur nom
+    if (!n.onScreen || n.fade < 0.3 || n.occluded || n.def.kind === 'region') continue
     const d = Math.hypot(n.sx - x, n.sy - y)
     const radius = Math.max(n.sr, 0) + 10
     if (d > radius) continue
