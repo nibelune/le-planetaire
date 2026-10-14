@@ -32,11 +32,13 @@ const CREDIT = {
   bjj: 'Björn Jónsson — d’après NASA/JPL (Voyager, Galileo)',
   three: 'three.js examples — MIT (d’après NASA)',
   eso: 'ESO / S. Brunier — CC BY 4.0 (panorama de la Voie lactée)',
+  nasa: 'NASA/Goddard Space Flight Center Scientific Visualization Studio — Gaia DR2 : ESA/Gaia/DPAC (Deep Star Maps 2020)',
 }
 
 // Panorama de la Voie lactée : orientation et luminosité propres à chaque source (lues par Starfield).
 //   southUp : carte en coordonnées galactiques retournée (sud en haut, longitude vers la droite)
 //   gain    : luminosité de référence · warm : correction d'une dominante bleue
+const NASA_SKY = { frame: 'galactic', southUp: false, gain: 0.3, warm: 0 }
 const ESO_SKY = { frame: 'galactic', southUp: false, gain: 0.55, warm: 0 }
 const SSS_SKY = { frame: 'galactic', southUp: true, gain: 2.5, warm: 1 }
 
@@ -59,9 +61,12 @@ const MANIFEST = {
   saturn_ring: { alpha: true, lo: [[SSS + '2k_saturn_ring_alpha.png', 'sss']], hi: [[SSS + '8k_saturn_ring_alpha.png', 'sss']] },
   uranus: { lo: [[SSS + '2k_uranus.jpg', 'sss']] },
   neptune: { lo: [[SSS + '2k_neptune.jpg', 'sss']] },
-  // ESO (S. Brunier) en priorité : photographie du ciel entier, débarrassée des planètes (clean-milkyway.py)
+  // NASA/SVS en priorité : carte 8k calculée d'après Gaia DR2, sans les étoiles brillantes (dessinées à part) ;
+  // l'EXR linéaire est converti en sRGB par nasa-milkyway.py. Repli : photographie ESO (S. Brunier, 6000 px),
+  // débarrassée des planètes (clean-milkyway.py).
   milkyway: {
     hi: [
+      ['https://svs.gsfc.nasa.gov/vis/a000000/a004800/a004851/milkyway_2020_8k_gal.exr', 'nasa', NASA_SKY, 'nasa-milkyway.py'],
       ['https://cdn.eso.org/images/large/eso0932a.jpg', 'eso', ESO_SKY, 'clean-milkyway.py'],
       [SSS + '8k_stars_milky_way.jpg', 'sss', SSS_SKY],
     ],
@@ -122,14 +127,19 @@ function convert(src, dst, maxWidth) {
   return Math.min(w, maxWidth)
 }
 
-/** Pré-traitement Python optionnel (ex. retrait des planètes du panorama) ; en cas d'échec, fichier brut. */
+/**
+ * Pré-traitement Python (ex. retrait des planètes du panorama). En cas d'échec, l'image brute est utilisée,
+ * sauf pour un EXR (illisible tel quel) : la source suivante est alors essayée.
+ */
 function preprocess(file, script) {
-  const out = file.replace(/(\.\w+)$/, '.clean$1')
+  const exr = file.endsWith('.exr')
+  const out = file.replace(/(\.\w+)$/, exr ? '.clean.png' : '.clean$1')
   if (!REFRESH && fs.existsSync(out)) return out
   try {
     execFileSync('python3', [path.join(ROOT, 'scripts', script), file, out], { stdio: 'inherit' })
     return out
   } catch (e) {
+    if (exr) throw new Error(`pré-traitement ${script} impossible`)
     console.warn(`    pré-traitement ${script} indisponible (${e.message}) : image brute utilisée`)
     return file
   }

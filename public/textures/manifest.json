@@ -123,14 +123,14 @@
  },
  "milkyway": {
   "credits": [
-   "ESO / S. Brunier — CC BY 4.0 (panorama de la Voie lactée)"
+   "NASA/Goddard Space Flight Center Scientific Visualization Studio — Gaia DR2 : ESA/Gaia/DPAC (Deep Star Maps 2020)"
   ],
   "lo": "textures/milkyway.jpg",
   "hi": "textures/hi/milkyway.jpg",
   "sky": {
    "frame": "galactic",
    "southUp": false,
-   "gain": 0.55,
+   "gain": 0.3,
    "warm": 0
   }
  },

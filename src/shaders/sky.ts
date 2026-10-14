@@ -50,7 +50,9 @@ export const MILKYWAY_VERT = /* glsl */ `
 #include <logdepthbuf_pars_vertex>
 varying vec2 vUv;
 void main() {
-  vUv = uv;
+  // les panoramas du ciel, vus de l'intérieur, ont la longitude croissante vers la gauche ;
+  // la sphère de three.js enroule ses coordonnées u dans l'autre sens : sans ce retournement, le ciel serait en miroir
+  vUv = vec2(1.0 - uv.x, uv.y);
   vec4 mv = vec4(mat3(viewMatrix) * mat3(modelMatrix) * normalize(position) * 5.0e6, 1.0);
   gl_Position = projectionMatrix * mv;
   #include <logdepthbuf_vertex>
