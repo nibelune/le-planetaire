@@ -7,6 +7,15 @@ import { smoothstep } from '../ScaleModel'
 
 const _v = new Vector3()
 
+/** Constantes de temps (s) des fondus de mise en évidence : apparition vive, extinction plus lente. */
+const FADE_IN_S = 0.1
+const FADE_OUT_S = 0.25
+
+/** Rapproche une valeur animée de sa cible (lissage exponentiel indépendant de la cadence). */
+export function approach(value: number, target: number, dt: number): number {
+  return target + (value - target) * Math.exp(-dt / (target > value ? FADE_IN_S : FADE_OUT_S))
+}
+
 /** Estompe les orbites héliocentriques en gros plan sur un corps (elles traverseraient l'écran). */
 export function helioFadeFor(focus: BodyNode | undefined, camPos: Vector3): number {
   if (!focus || focus.kind === 'star' || focus.kind === 'spacecraft') return 1
@@ -36,7 +45,7 @@ export class OrbitPass {
     this.group.add(line)
   }
 
-  update(nodes: BodyNode[], byId: Map<string, BodyNode>, ctx: FrameContext, activeSystem: string | null): void {
+  update(nodes: BodyNode[], byId: Map<string, BodyNode>, ctx: FrameContext, systemWeight: (id: string) => number): void {
     const { layers, camera, origin, scale, jd, pixelRatio } = ctx
     const camPos = camera.position
     // en gros plan sur un corps, les orbites héliocentriques s'effacent
@@ -45,39 +54,44 @@ export class OrbitPass {
     const focusOrbitR = focusNode.kind === 'star' ? 1e9 : Math.max(focusNode.display.length(), 1e-9)
     const helioFade = focusNode.kind === 'star' ? 1 : smoothstep(0.05, 0.3, camToFocus / focusOrbitR)
     for (const n of nodes) {
-      if (!n.orbit) continue
-      const line = n.orbit.line
+      const o = n.orbit
+      if (!o) continue
+      const line = o.line
       const parentFade = n.fade
       const isHl = n.id === ctx.selectedId || n.id === ctx.hoveredId || n.id === ctx.focusId
       // comètes : orbite affichée seulement si active (près du Soleil) ou mise en avant
       const cometOk = n.def.kind !== 'comet' || isHl || (n.comet?.activityNow ?? 0) > 0.05
-      const vis = layers.orbits + layers.trails > 0.003 && parentFade > 0.003 && cometOk
+      o.show = approach(o.show, cometOk ? 1 : 0, ctx.dt)
+      // survol et sélection : éclat et épaisseur en fondu
+      o.glow = approach(o.glow, (n.id === ctx.selectedId && n.id !== ctx.focusId) || n.id === ctx.hoveredId ? 1 : 0, ctx.dt)
+      const vis = layers.orbits + layers.trails > 0.003 && parentFade > 0.003 && o.show > 0.003
       line.visible = vis
       line.setParts(layers.orbits, layers.trails)
       if (!vis) continue
-      n.orbit.update(jd, scale, n.system)
+      o.update(jd, scale, n.system)
       const parent = n.parent ?? ctx.sunNode
       line.position.copy(parent.display).sub(origin)
       // estompe l'orbite du corps observé de très près (elle traverserait l'écran)
       const orbitR = Math.max(n.display.distanceTo(parent.display), 1e-9)
       const near = smoothstep(0.004, 0.04, n.camDist / orbitR)
-      const hl = (n.id === ctx.selectedId && n.id !== ctx.focusId) || n.id === ctx.hoveredId ? 1.8 : 1
+      const hl = 1 + 0.8 * o.glow
       const kind = n.def.kind
       const baseOp = kind === 'planet' ? 0.5 : kind === 'comet' ? 0.3 : kind === 'moon' ? 0.55 : kind === 'satellite' ? 0.4 : kind === 'dwarf' ? 0.32 : 0.22
       const context = kind === 'moon' || kind === 'satellite' ? 1 : helioFade
-      line.uniforms.uOpacity.value = Math.min(1, baseOp * hl) * parentFade * near * context
-      line.uniforms.uWidth.value = (kind === 'planet' ? 1.5 : 1.2) * (hl > 1 ? 1.5 : 1) * pixelRatio
+      line.uniforms.uOpacity.value = Math.min(1, baseOp * hl) * parentFade * near * context * o.show
+      line.uniforms.uWidth.value = (kind === 'planet' ? 1.5 : 1.2) * (1 + 0.5 * o.glow) * pixelRatio
     }
-    this.updateYarns(byId, ctx, activeSystem)
+    this.updateYarns(byId, ctx, systemWeight)
   }
 
-  private updateYarns(byId: Map<string, BodyNode>, ctx: FrameContext, activeSystem: string | null): void {
+  private updateYarns(byId: Map<string, BodyNode>, ctx: FrameContext, systemWeight: (id: string) => number): void {
     const { layers, scale, jd, origin, pixelRatio } = ctx
     const camPos = ctx.camera.position
     for (const [parentId, yarn] of this.yarns) {
       const parent = byId.get(parentId)!
-      const weight = layers.orbits * layers.minorMoons * layers.moons
-      const active = weight > 0.003 && activeSystem === parentId
+      // l'écheveau apparaît et s'efface en fondu avec le système
+      const weight = layers.orbits * layers.minorMoons * layers.moons * systemWeight(parentId)
+      const active = weight > 0.003
       yarn.line.visible = active
       if (!active) continue
       yarn.line.position.copy(parent.display).sub(origin)

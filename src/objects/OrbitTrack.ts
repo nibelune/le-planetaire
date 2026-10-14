@@ -45,6 +45,10 @@ export class OrbitTrack {
   private nuMax = Math.PI
   /** période (jours), pour les critères de reconstruction */
   period = Infinity
+  /** mise en évidence (survol, sélection), animée de 0 à 1 */
+  glow = 0
+  /** présence du tracé (comètes : seulement actives ou mises en avant), animée de 0 à 1 */
+  show = 1
 
   constructor(
     readonly def: BodyDef,

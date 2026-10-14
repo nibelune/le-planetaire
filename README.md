@@ -54,7 +54,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
 | Touche | Action |
 | --- | --- |
 | Glisser / molette | Tourner / zoomer |
-| Clic / double-clic (astre ou nom) | Sélectionner / voyager vers l'astre |
+| Clic / double-clic (astre, nom ou orbite) | Sélectionner / voyager vers l'astre |
 | `Espace` | Lecture / pause |
 | `←` `→` | Ralentir / accélérer le temps |
 | `R` · `N` | Inverser le temps · revenir au présent |

@@ -228,11 +228,11 @@ export class Engine {
 
   /**
    * Corps sous le pointeur : d'abord une étiquette affichée (dessinée par-dessus la scène),
-   * puis un disque ou un point. Les étiquettes restent transparentes aux événements,
-   * si bien qu'un glisser commencé sur un nom fait toujours tourner la vue.
+   * puis un disque ou un point, enfin une orbite ou une trajectoire. Les étiquettes restent transparentes
+   * aux événements, si bien qu'un glisser commencé sur un nom fait toujours tourner la vue.
    */
   private pickId(x: number, y: number): string | null {
-    return this.labels.hit(x, y) ?? this.universe.pick(x, y)?.id ?? null
+    return this.labels.hit(x, y) ?? this.universe.pick(x, y)?.id ?? this.universe.pickPath(x, y)?.id ?? null
   }
 
   /** Survol depuis l'interface (liste des corps célestes) : mêmes effets que le survol dans la scène. */

@@ -4,13 +4,14 @@ import { smoothstep } from '../ScaleModel'
 
 /**
  * Visibilité (0 → 1) de chaque corps : calques en fondu, lunes et satellites noyés dans le disque grossi
- * de leur planète, petites lunes limitées au système actif. Le corps suivi ou sélectionné reste toujours visible.
+ * de leur planète, petites lunes limitées au système actif (`systemWeight` : présence du système, en fondu).
+ * Le corps suivi ou sélectionné reste toujours visible.
  */
 export function computeVisibility(
   nodes: BodyNode[],
   layers: LayerWeights,
   ids: { focusId: string; selectedId: string | null },
-  activeSystem: string | null,
+  systemWeight: (id: string) => number,
 ): void {
   for (const n of nodes) {
     const d = n.def
@@ -25,7 +26,7 @@ export function computeVisibility(
       const boosted = p.displayRadius > p.baseRadius * 1.05
       f *= boosted ? smoothstep(parentPx * 1.15 + minSep * 0.5, parentPx * 1.15 + minSep, sep) : smoothstep(minSep * 0.5, minSep, sep + (n.depth < p.depth ? parentPx : 0))
       f *= d.kind === 'satellite' ? layers.satellites : layers.moons
-      if (d.kind === 'moon' && !d.major) f *= activeSystem === d.parent ? layers.minorMoons : 0
+      if (d.kind === 'moon' && !d.major) f *= systemWeight(p.id) * layers.minorMoons
       if (p.def.kind === 'dwarf') f *= layers.dwarfs
     } else if (d.kind === 'dwarf' || d.kind === 'kbo' || d.kind === 'asteroid') {
       f *= layers.dwarfs

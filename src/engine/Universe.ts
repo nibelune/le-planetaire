@@ -18,7 +18,7 @@ import type { FrameContext } from './frame'
 import type { LayerWeights } from './layers'
 import { pickEclipseOccluders } from './passes/eclipses'
 import { computeOcclusion, pickNode, skyOcclusion } from './passes/occlusion'
-import { helioFadeFor, OrbitPass } from './passes/orbits'
+import { approach, helioFadeFor, OrbitPass } from './passes/orbits'
 import { projectNodes } from './passes/screen'
 import { computeVisibility } from './passes/visibility'
 import { smoothstep, type ScaleModel } from './ScaleModel'
@@ -49,9 +49,22 @@ export class Universe {
   readonly fillLight: DirectionalLight
   /** système actuellement « actif » (focus sur la planète ou l'un de ses satellites) */
   activeSystem: string | null = null
+  /** présence (0 → 1) de chaque système récemment actif : petites lunes et écheveau de leurs orbites en fondu */
+  private systemFade = new Map<string, number>()
+  /** présence adoucie d'un système (0 hors du système actif, 1 une fois le fondu terminé) */
+  readonly systemWeight = (id: string): number => {
+    const v = this.systemFade.get(id) ?? 0
+    return v * v * (3 - 2 * v)
+  }
   selectedId: string | null = null
   hoveredId: string | null = null
   focusId = 'sun'
+  /** dernière image : horloge, caméra et fenêtre (pour les requêtes écran entre deux images) */
+  private lastTime = NaN
+  private lastCamera?: PerspectiveCamera
+  private lastViewport = { w: 1, h: 1 }
+  /** dernier résultat de pickPath (le calcul est réutilisé tant que le pointeur et l'image n'ont guère changé) */
+  private pathCache = { x: NaN, y: NaN, time: NaN, node: null as BodyNode | null }
   private shading: BodyShading = { sunPos: new Vector3(), sunAngR: 0.005, light: 1, occluders: [new Vector4(), new Vector4(), new Vector4(), new Vector4()], occCount: 0 }
 
   constructor(
@@ -260,6 +273,10 @@ export class Universe {
     pixelRatio: number,
   ): void {
     const focus = this.byId.get(this.focusId)
+    const dt = Number.isNaN(this.lastTime) ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime))
+    this.lastTime = time
+    this.lastCamera = camera
+    this.lastViewport = viewport
     const ctx: FrameContext = {
       camera,
       origin,
@@ -267,6 +284,7 @@ export class Universe {
       layers,
       scale,
       time,
+      dt,
       jd,
       pixelRatio,
       sunNode: this.sunNode,
@@ -277,9 +295,10 @@ export class Universe {
     }
     _sunPos.copy(this.sunNode.display).sub(origin)
     this.activeSystem = focus ? (focus.system ?? (focus.children.length ? focus.id : null)) : null
+    this.updateSystemFade(dt)
 
     projectNodes(this.nodes, camera, origin, viewport)
-    computeVisibility(this.nodes, layers, ctx, this.activeSystem)
+    computeVisibility(this.nodes, layers, ctx, this.systemWeight)
     computeOcclusion(this.nodes)
 
     this.updateLights(camera.position, time)
@@ -296,7 +315,18 @@ export class Universe {
     }
     for (const g of this.minorGroups.values()) g.commit(_sunPos, 1)
     this.updateSwarm(ctx)
-    this.orbits.update(this.nodes, this.byId, ctx, this.activeSystem)
+    this.orbits.update(this.nodes, this.byId, ctx, this.systemWeight)
+  }
+
+  /** Le système actif apparaît en fondu, le précédent s'efface de même. */
+  private updateSystemFade(dt: number): void {
+    const active = this.activeSystem
+    if (active && !this.systemFade.has(active)) this.systemFade.set(active, 0)
+    for (const [id, v] of this.systemFade) {
+      const next = Math.min(1, Math.max(0, v + (id === active ? dt : -dt) / SYSTEM_FADE_S))
+      if (next === 0 && id !== active) this.systemFade.delete(id)
+      else this.systemFade.set(id, next)
+    }
   }
 
   /** Lumières des matériaux physiques (Soleil, appoint depuis la caméra) et photosphère. */
@@ -344,11 +374,12 @@ export class Universe {
       const planet = n.def.anchor ?? this.soiPlanetOf(n, scale)
       n.craft.updateLocal(this.tracks, scale, planet && paths ? planet : null, jd)
       if (planet) n.craft.localPath.position.copy(this.byId.get(planet)!.display).sub(origin)
-      const hl = n.id === ctx.selectedId || n.id === ctx.hoveredId
+      const hl = n.id === ctx.selectedId || n.id === ctx.hoveredId || n.id === ctx.focusId
+      n.craft.glow = approach(n.craft.glow, hl ? 1 : 0, ctx.dt)
       // tout près du modèle 3D, sa propre trajectoire s'efface (elle le traverserait)
       const closeFade = smoothstep(n.baseRadius * 40, n.baseRadius * 400, n.camDist)
       const context = n.id === ctx.focusId ? closeFade : helioFadeFor(ctx.focus, ctx.camera.position)
-      n.craft.path.uniforms.uOpacity.value = (hl || n.id === ctx.focusId ? 0.95 : 0.12) * context * n.fade
+      n.craft.path.uniforms.uOpacity.value = (0.12 + 0.83 * n.craft.glow) * context * n.fade
       n.craft.localPath.uniforms.uOpacity.value = 0.7 * closeFade * n.fade
       n.craft.path.uniforms.uWidth.value = 1.3 * pixelRatio
       n.craft.localPath.uniforms.uWidth.value = 1.1 * pixelRatio
@@ -415,7 +446,43 @@ export class Universe {
   pick(x: number, y: number): BodyNode | null {
     return pickNode(this.nodes, x, y)
   }
+
+  /**
+   * Corps dont l'orbite (ou la trajectoire, pour une sonde) passe sous le curseur, à quelques pixels près.
+   * Seules les parties nettement visibles du tracé comptent ; la plus proche l'emporte.
+   */
+  pickPath(x: number, y: number): BodyNode | null {
+    const camera = this.lastCamera
+    if (!camera) return null
+    const c = this.pathCache
+    if (Math.abs(x - c.x) + Math.abs(y - c.y) < 1 && Math.abs(this.lastTime - c.time) < 0.1) return c.node
+    let best: BodyNode | null = null
+    let bestScore = Infinity
+    for (const n of this.nodes) {
+      const lines = n.orbit ? [n.orbit.line] : n.craft ? [n.craft.path, n.craft.localPath] : null
+      if (!lines || n.fade < 0.3) continue
+      for (const line of lines) {
+        const d = line.distanceTo(x, y, camera, this.lastViewport, PATH_MIN_ALPHA, PATH_PICK_PX)
+        if (d > PATH_PICK_PX) continue
+        // orbites qui se croisent : à quelques pixels près, le corps le plus important l'emporte
+        const score = d + n.def.priority
+        if (score < bestScore) {
+          bestScore = score
+          best = n
+        }
+      }
+    }
+    Object.assign(c, { x, y, time: this.lastTime, node: best })
+    return best
+  }
 }
+
+/** Durée (s) du fondu d'apparition ou d'effacement d'un système (petites lunes, écheveau d'orbites). */
+const SYSTEM_FADE_S = 0.8
+
+/** Tolérance (pixels CSS) et opacité minimale d'un tracé cliquable. */
+const PATH_PICK_PX = 6
+const PATH_MIN_ALPHA = 0.03
 
 function lighten(hex: string): string {
   const c = parseInt(hex.slice(1), 16)

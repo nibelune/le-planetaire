@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Vector3 } from 'three'
+import { PerspectiveCamera, Vector3 } from 'three'
 import { AU_KM, GM_SUN_KM3_D2 } from '../src/astro/constants'
 import { orbitFromState, orbitPosition, solveKepler, type Orbit } from '../src/astro/kepler'
 import { planetHelio, relativePosition } from '../src/astro/ephemeris'
@@ -7,6 +7,7 @@ import { jdFromDate } from '../src/astro/time'
 import { BODY_BY_ID, CATALOG } from '../src/data/catalog'
 import moons from '../src/data/generated/moons.json'
 import { ScaleModel } from '../src/engine/ScaleModel'
+import { FatLine, LINE_MODE } from '../src/objects/FatLine'
 import * as Astronomy from 'astronomy-engine'
 
 describe('Kepler', () => {
@@ -315,12 +316,33 @@ describe('Étapes de rendu (sans WebGL)', () => {
     earth.display.set(0, 0, 0)
     moon.display.set(0.05, 0, 0) // 5 px du centre : noyée dans le disque
     const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1 }
-    computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, null)
+    computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, () => 0)
     expect(moon.fade).toBe(0)
     moon.display.set(1, 0, 0) // bien séparée
-    computeVisibility([earth, moon], { ...all, moons: 0.5 }, { focusId: 'sun', selectedId: null }, null)
+    computeVisibility([earth, moon], { ...all, moons: 0.5 }, { focusId: 'sun', selectedId: null }, () => 0)
     expect(moon.fade).toBeCloseTo(0.5)
-    computeVisibility([earth, moon], { ...all, moons: 0 }, { focusId: 'moon', selectedId: null }, null)
+    computeVisibility([earth, moon], { ...all, moons: 0 }, { focusId: 'moon', selectedId: null }, () => 0)
     expect(moon.fade).toBe(1)
+  })
+})
+
+describe('Lignes cliquables', () => {
+  // caméra à 10 u regardant l'origine ; fenêtre de 200 × 100 px ; segment horizontal de −1 à 1 au centre
+  const camera = new PerspectiveCamera(50, 2, 0.1, 100)
+  camera.position.set(0, 0, 10)
+  camera.updateMatrixWorld()
+  const viewport = { w: 200, h: 100 }
+  const line = new FatLine({ mode: LINE_MODE.plain, opacity: 0.5 })
+  line.setPoints(new Float32Array([-1, 0, 0, 1, 0, 0]), new Float32Array([0, 1]), false)
+
+  it('distance écran au tracé, en pixels CSS', () => {
+    expect(line.distanceTo(100, 50, camera, viewport, 0.03)).toBeCloseTo(0, 6)
+    expect(line.distanceTo(100, 60, camera, viewport, 0.03)).toBeCloseTo(10, 6)
+  })
+  it('paquets éloignés écartés, tracé trop pâle ignoré', () => {
+    expect(line.distanceTo(100, 95, camera, viewport, 0.03, 6)).toBe(Infinity)
+    expect(line.distanceTo(100, 52, camera, viewport, 0.03, 6)).toBeCloseTo(2, 6)
+    line.uniforms.uOpacity.value = 0.02
+    expect(line.distanceTo(100, 50, camera, viewport, 0.03)).toBe(Infinity)
   })
 })

@@ -32,6 +32,8 @@ export class SpacecraftView {
   private builtVersion = -1
   private localKey = ''
   localPlanet: string | null = null
+  /** mise en évidence de la trajectoire (survol, sélection, focus), animée de 0 à 1 */
+  glow = 0
   /** modèle 3D (dimensions réelles, en mètres) */
   readonly model: CraftModel | null
   private spinAngle = 0

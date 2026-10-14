@@ -13,6 +13,8 @@ export interface FrameContext {
   scale: ScaleModel
   /** horloge réelle (s) */
   time: number
+  /** durée de l'image (s, horloge réelle) : animations de l'interface dans la scène (fondus de mise en évidence) */
+  dt: number
   /** date simulée (JD, TT) */
   jd: number
   /** densité de pixels effective du rendu : épaisseurs des lignes en pixels physiques */
