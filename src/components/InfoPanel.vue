@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { EARTH_EQ_RADIUS_KM, EARTH_RADIUS_KM } from '../astro/constants'
+import { AU_KM, EARTH_EQ_RADIUS_KM, EARTH_RADIUS_KM } from '../astro/constants'
+import { COMET_ACTIVE, COMET_WEAK, cometActivity } from '../objects/CometView'
 import { meanMotion } from '../astro/kepler'
 import { dateFromJd } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
@@ -34,6 +35,8 @@ const live = computed(() => {
     earth: d.id !== 'earth' && !sat ? e.earthDistanceKm(d.id) : null,
     speed: d.kind === 'spacecraft' || d.kind === 'comet' ? speedOf(d.id) : null,
     altitude: sat && n.valid ? n.rel.length() - EARTH_RADIUS_KM : null,
+    // comètes : activité selon la distance au Soleil (même loi que le rendu de la chevelure et des queues)
+    cometActivity: d.kind === 'comet' && n.valid ? cometActivity(d.activity ?? 1, n.helio.length() / AU_KM) : null,
     orbitalSpeed: sat && n.valid ? n.vel.length() / 86400 : null,
   }
 })
@@ -100,6 +103,8 @@ const rows = computed<Row[]>(() => {
     } else {
       out.push({ k: t.nextPerihelion, v: formatDate(L, dateFromJd(o.tp), false) })
     }
+    const act = lv?.cometActivity
+    if (act != null) out.push({ k: t.cometState, v: act >= COMET_ACTIVE ? t.cometActive : act >= COMET_WEAK ? t.cometWeak : t.cometAsleep, live: true })
   }
   if (i.tempK) out.push({ k: d.kind === 'star' ? t.surfaceTemp : t.temperature, v: temperature(L, i.tempK) })
   if (i.pressureBar) out.push({ k: t.pressure, v: i.pressureBar < 1e-3 ? sci(L, i.pressureBar, 'bar') : `${sig(L, i.pressureBar, 3)} bar` })
@@ -138,6 +143,30 @@ const outOfRange = computed(() => {
   return tr.value.outOfRange
 })
 
+/** Passage au périhélie à montrer : le dernier, ou le prochain si le dernier précède 1800 (null hors 1800–2200). */
+const passage = computed(() => {
+  const d = def.value
+  const clock = engineRef.value?.clock
+  if (!d || d.kind !== 'comet' || d.ephem.type !== 'kepler' || !clock) return null
+  const o = d.ephem.orbit
+  let jd = o.tp
+  let past = jd <= app.jd
+  if (o.e < 1) {
+    const P = (2 * Math.PI) / meanMotion(o)
+    jd = o.tp + Math.floor((app.jd - o.tp) / P) * P
+    past = true
+    if (jd < clock.minJd) {
+      jd += P
+      past = false
+    }
+  }
+  if (jd < clock.minJd || jd > clock.maxJd) return null
+  return { jd, past, date: formatDate(app.lang, dateFromJd(jd), false) }
+})
+function goPassage() {
+  if (def.value && passage.value) engineRef.value?.travelTo(def.value.id, passage.value.jd)
+}
+
 function focus() {
   if (def.value) engineRef.value?.focus(def.value.id)
 }
@@ -167,6 +196,9 @@ function goParent() {
         <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite'" :def="def" />
         <p v-if="desc" class="desc display">{{ desc }}</p>
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
+        <button v-if="passage" class="travel" @click="goPassage">
+          <Icon name="calendar" :size="15" />{{ passage.past ? tr.cometGo(passage.date) : tr.cometGoNext(passage.date) }}
+        </button>
 
         <dl class="grid">
           <template v-for="r in rows" :key="r.k">
@@ -190,6 +222,23 @@ function goParent() {
 </template>
 
 <style scoped>
+/* comète : voyage jusqu'à son passage au périhélie */
+.travel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 7px 13px 7px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(216, 182, 115, 0.45);
+  font-size: 12.5px;
+  color: var(--gold);
+  transition: background 0.2s, border-color 0.2s;
+}
+.travel:hover {
+  background: var(--gold-soft);
+  border-color: var(--gold);
+}
 .info {
   position: absolute;
   right: var(--gutter);

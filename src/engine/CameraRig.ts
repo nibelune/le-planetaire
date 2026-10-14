@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { AU_KM, EARTH_RADIUS_KM } from '../astro/constants'
 import { SATELLITES } from '../data/satellites'
 import { SPACECRAFT } from '../data/spacecraft'
+import { COMET_WEAK, cometActivity } from '../objects/CometView'
 import { DEPTH_SCALE, FAR_PLANE } from './depth'
 import type { ScaleModel } from './ScaleModel'
 import type { BodyNode } from './BodyNode'
@@ -130,7 +131,8 @@ export class CameraRig {
       const meta = d.kind === 'spacecraft' ? SPACECRAFT.find((s) => s.id === d.id) : SATELLITES.find((s) => s.id === d.id)
       return scale.radius((meta?.frameM ?? 3) / 1000) * 3.2
     }
-    if (d.kind === 'comet') return Math.max(scale.radius(3e6), n.baseRadius * 40)
+    // comète active : chevelure et queues ; éteinte (loin du Soleil) : cadrée sur son noyau, comme un astéroïde
+    if (d.kind === 'comet' && cometActivity(d.activity ?? 1, n.helio.length() / AU_KM) >= COMET_WEAK) return Math.max(scale.radius(3e6), n.baseRadius * 40)
     const ringOuter = d.rings ? d.rings.outer : 0
     const extent = Math.max(n.baseRadius * (n.view?.eqFactor ?? 1), ringOuter ? scale.radius(Math.min(ringOuter, (d.radiusKm || 1) * 2.4)) : 0)
     return extent * (d.kind === 'planet' ? 3.6 : 3.4) * Math.sqrt(portrait)

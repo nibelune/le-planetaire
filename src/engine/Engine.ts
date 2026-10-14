@@ -262,6 +262,16 @@ export class Engine {
     if (n.valid) this.rig.flyTo(n, this.universe.sunNode, this.scale, opts)
   }
 
+  /** Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour). */
+  travelTo(id: string, jd: number): void {
+    if (!this.universe) return
+    this.clock.jd = Math.min(this.clock.maxJd, Math.max(this.clock.minJd, jd))
+    this.universe.computeEphemerides(this.clock.jd)
+    this.universe.computeDisplay(this.scale)
+    this.events.onTick?.(this.clock.jd)
+    this.focus(id)
+  }
+
   overview(): void {
     if (!this.rig) return
     this.select(null)

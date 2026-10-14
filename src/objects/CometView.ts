@@ -56,6 +56,18 @@ interface Tail {
   widths: number[]
 }
 
+/**
+ * Activité d'une comète (0 = noyau inerte) selon sa distance au Soleil : la glace se sublime à l'approche
+ * du Soleil (chevelure et queues), plus rien au-delà de 5 à 6 UA. `base` : activité propre de la comète.
+ */
+export function cometActivity(base: number, rAU: number): number {
+  return base * Math.min(3, Math.pow(2.6 / Math.max(rAU, 0.25), 2)) * (1 - smooth(3.5, 6, rAU))
+}
+
+/** Seuils d'activité : comète active (chevelure et queues), faiblement active. */
+export const COMET_ACTIVE = 0.3
+export const COMET_WEAK = 0.03
+
 /** Coma et queues (ionique et de poussières) d'une comète. */
 export class CometView {
   readonly group = new Group()
@@ -114,7 +126,7 @@ export class CometView {
    */
   update(helio: Vector3, vel: Vector3, display: Vector3, origin: Vector3, scale: ScaleModel, time: number, opacity: number): void {
     const rAU = helio.length() / AU_KM
-    const act = opacity > 0.003 ? this.activity * Math.min(3, Math.pow(2.6 / Math.max(rAU, 0.25), 2)) * (1 - smooth(3.5, 6, rAU)) : 0
+    const act = opacity > 0.003 ? cometActivity(this.activity, rAU) : 0
     this.activityNow = act
     this.group.visible = act > 0.01 && opacity > 0.003
     if (!this.group.visible) return
