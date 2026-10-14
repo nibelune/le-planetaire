@@ -11,6 +11,7 @@ uniform float uBrightness;
 uniform float uFov;
 varying vec3 vColor;
 varying float vCore;
+varying float vSize;
 void main() {
   // étoiles à l'infini : seule la rotation de la vue compte
   vec3 dir = normalize(position);
@@ -21,6 +22,7 @@ void main() {
   float zoom = clamp(0.8 / tan(uFov * 0.5), 0.8, 2.0);
   float size = clamp(1.0 + 2.0 * pow(flux, 0.35), 1.0, 5.5) * uPixelRatio * zoom;
   gl_PointSize = size;
+  vSize = size;
   vec3 bb = blackbody(aTemp);
   vColor = bb / max(max(bb.r, bb.g), 0.2) * uBrightness * clamp(pow(flux, 0.7) * 0.75, 0.03, 1.5);
   vCore = clamp(flux, 0.0, 1.0);
@@ -33,12 +35,18 @@ export const STARS_FRAG = /* glsl */ `
 #include <logdepthbuf_pars_fragment>
 varying vec3 vColor;
 varying float vCore;
+varying float vSize; // en pixels physiques
 void main() {
   #include <logdepthbuf_fragment>
   vec2 p = gl_PointCoord * 2.0 - 1.0;
   float r2 = dot(p, p);
   if (r2 > 1.0) discard;
-  float g = exp(-r2 * 9.0);
+  // Profil gaussien d'au moins 0,6 pixel physique d'écart type : sur un point de 2 à 4 px, une gaussienne
+  // proportionnelle à la taille tomberait entre les pixels et l'étoile perdrait l'essentiel de son éclat
+  // (écrans standard, qualité moyenne). L'amplitude compense l'élargissement : l'énergie reste celle du profil
+  // de référence (k = 9), donc l'éclat apparent ne change pas là où il était bien échantillonné.
+  float k = min(9.0, vSize * vSize / 2.88);
+  float g = exp(-r2 * k) * k / (1.0 - exp(-k)) * (1.0 - exp(-9.0)) / 9.0;
   // aigrettes discrètes pour les plus brillantes
   float spikes = (exp(-abs(p.x) * 18.0) * exp(-abs(p.y) * 2.4) + exp(-abs(p.y) * 18.0) * exp(-abs(p.x) * 2.4)) * vCore * 0.35;
   gl_FragColor = vec4(vColor * (g + spikes), 1.0);
