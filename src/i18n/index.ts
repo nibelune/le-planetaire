@@ -153,6 +153,7 @@ const fr = {
     spacecraft: 'Sondes',
     satellites: 'Satellites remarquables',
     satcloud: 'Nuage des satellites actifs',
+    earthTitle: 'Autour de la Terre',
   },
   layerHints: {
     satellites: 'ISS, Hubble… nommés, en 3D',
@@ -362,6 +363,7 @@ const en: Dict = {
     spacecraft: 'Spacecraft',
     satellites: 'Notable satellites',
     satcloud: 'Active satellite cloud',
+    earthTitle: 'Around the Earth',
   },
   layerHints: {
     satellites: 'ISS, Hubble… named, in 3D',

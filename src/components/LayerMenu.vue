@@ -7,7 +7,9 @@ import { app } from '../state/app'
 import { num } from '../ui/format'
 
 const root = ref<HTMLElement>()
-const keys: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'satellites', 'satcloud']
+/** calques généraux, puis calques propres à la Terre (satellites artificiels) */
+const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft']
+const earth: (keyof Layers)[] = ['satellites', 'satcloud']
 
 /** nombre de satellites du nuage (chargé en tâche de fond), pour l'explication du calque */
 const swarmCount = computed(() => (app.swarmCount ? num(app.lang, app.swarmCount) : '≈ 16 700'))
@@ -54,56 +56,69 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 <template>
   <div ref="root" class="menu glass scroll">
     <div class="eyebrow head">{{ tr.layers.title }}</div>
-    <template v-for="k in keys" :key="k">
-      <label class="switch">
-        <span class="txt">
-          <span>{{ tr.layers[k] }}</span>
-          <small v-if="k === 'satellites'">{{ tr.layerHints.satellites }}</small>
-          <small v-else-if="k === 'satcloud'">{{ tr.layerHints.satcloud(swarmCount) }}</small>
-        </span>
-        <input v-model="app.layers[k]" type="checkbox" />
-        <i />
-      </label>
-      <!-- flottes du nuage : afficher, masquer, isoler -->
-      <div v-if="k === 'satcloud' && fleetGroups.length" class="fleets" :class="{ dim: !app.layers.satcloud }">
-        <div class="fleet-head">
-          <span>{{ tr.fleetsTitle }}</span>
-          <span class="acts">
-            <button :disabled="!app.layers.satcloud || !someHidden" @click="showAll">{{ tr.fleetAll }}</button>
-            <button :disabled="!app.layers.satcloud || !someShown" @click="hideAll">{{ tr.fleetNone }}</button>
-          </span>
-        </div>
-        <template v-for="g in fleetGroups" :key="g.id">
-          <div class="fgroup">{{ tr.fleetGroups[g.id] }}</div>
-          <div class="chips">
-            <button
-              v-for="f in g.items"
-              :key="f.id"
-              class="chip"
-              :class="{ off: app.fleets[f.id] === false }"
-              :aria-pressed="app.fleets[f.id] !== false"
-              :disabled="!app.layers.satcloud"
-              :title="`${f.name[app.lang]} · ${f.note[app.lang]}`"
-              @click="toggleFleet(f.id)"
-              @dblclick="soloFleet(f.id)"
-            >
-              <b :style="{ background: f.color }" />{{ f.name[app.lang] }}<span class="n">{{ num(app.lang, f.count) }}</span>
-            </button>
-          </div>
-        </template>
-        <p class="fleet-foot">{{ tr.fleetHint }}</p>
-      </div>
-    </template>
+    <label v-for="k in general" :key="k" class="switch">
+      <span>{{ tr.layers[k] }}</span>
+      <input v-model="app.layers[k]" type="checkbox" />
+      <i />
+    </label>
     <label class="range">
       <span>{{ tr.milkyWay }}</span>
       <input v-model.number="app.milkyWay" type="range" min="0" max="2" step="0.05" :aria-label="tr.milkyWay" />
     </label>
-    <div class="eyebrow head">{{ tr.quality.title }}</div>
-    <div class="seg">
-      <button :class="{ on: app.quality === 'high' }" @click="app.quality = 'high'">{{ tr.quality.high }}</button>
-      <button :class="{ on: app.quality === 'medium' }" @click="app.quality = 'medium'">{{ tr.quality.medium }}</button>
-    </div>
-    <p class="hint">{{ app.scaleMode === 'atlas' ? tr.scale.atlasHint : tr.scale.realHint }}</p>
+
+    <!-- réglages propres à la Terre : satellites artificiels -->
+    <section class="earth" :aria-label="tr.layers.earthTitle">
+      <div class="eyebrow head"><i class="globe" aria-hidden="true" />{{ tr.layers.earthTitle }}</div>
+      <template v-for="k in earth" :key="k">
+        <label class="switch">
+          <span class="txt">
+            <span>{{ tr.layers[k] }}</span>
+            <small v-if="k === 'satellites'">{{ tr.layerHints.satellites }}</small>
+            <small v-else-if="k === 'satcloud'">{{ tr.layerHints.satcloud(swarmCount) }}</small>
+          </span>
+          <input v-model="app.layers[k]" type="checkbox" />
+          <i />
+        </label>
+        <!-- flottes du nuage : afficher, masquer, isoler -->
+        <div v-if="k === 'satcloud' && fleetGroups.length" class="fleets" :class="{ dim: !app.layers.satcloud }">
+          <div class="fleet-head">
+            <span>{{ tr.fleetsTitle }}</span>
+            <span class="acts">
+              <button :disabled="!app.layers.satcloud || !someHidden" @click="showAll">{{ tr.fleetAll }}</button>
+              <button :disabled="!app.layers.satcloud || !someShown" @click="hideAll">{{ tr.fleetNone }}</button>
+            </span>
+          </div>
+          <template v-for="g in fleetGroups" :key="g.id">
+            <div class="fgroup">{{ tr.fleetGroups[g.id] }}</div>
+            <div class="chips">
+              <button
+                v-for="f in g.items"
+                :key="f.id"
+                class="chip"
+                :class="{ off: app.fleets[f.id] === false }"
+                :aria-pressed="app.fleets[f.id] !== false"
+                :disabled="!app.layers.satcloud"
+                :title="`${f.name[app.lang]} · ${f.note[app.lang]}`"
+                @click="toggleFleet(f.id)"
+                @dblclick="soloFleet(f.id)"
+              >
+                <b :style="{ background: f.color }" />{{ f.name[app.lang] }}<span class="n">{{ num(app.lang, f.count) }}</span>
+              </button>
+            </div>
+          </template>
+          <p class="fleet-foot">{{ tr.fleetHint }}</p>
+        </div>
+      </template>
+    </section>
+
+    <section class="quality">
+      <div class="eyebrow head">{{ tr.quality.title }}</div>
+      <div class="seg">
+        <button :class="{ on: app.quality === 'high' }" @click="app.quality = 'high'">{{ tr.quality.high }}</button>
+        <button :class="{ on: app.quality === 'medium' }" @click="app.quality = 'medium'">{{ tr.quality.medium }}</button>
+      </div>
+      <p class="hint">{{ app.scaleMode === 'atlas' ? tr.scale.atlasHint : tr.scale.realHint }}</p>
+    </section>
   </div>
 </template>
 
@@ -135,8 +150,25 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 .head {
   margin: 4px 0 8px;
 }
-.head:not(:first-child) {
-  margin-top: 16px;
+/* sections après les calques généraux (Terre, qualité) : un simple filet les sépare */
+.earth,
+.quality {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.earth .head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.globe {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: #6fa3e0;
+  opacity: 0.8;
 }
 .switch {
   display: flex;
