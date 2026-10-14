@@ -54,6 +54,7 @@ export class FatLine extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
       uniforms: {
         uResolution: { value: lineResolution },
         uWidth: { value: opts.width ?? 1.4 },
+        uDepthBias: { value: 0 },
         uColor: { value: new Color(opts.color ?? '#ffffff') },
         uOpacity: { value: opts.opacity ?? 1 },
         uHead: { value: 0 },
@@ -224,8 +225,10 @@ export class FatLine extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
       px = ((m[0] * vx + m[4] * vy + m[8] * vz + m[12]) / pw + 1) * hw
       py = (1 - (m[1] * vx + m[5] * vy + m[9] * vz + m[13]) / pw) * hh
     }
-    // rayon apparent d'une sphère : rayon × focale (en pixels) / w
+    // rayon apparent d'une sphère : rayon × échelle de l'objet × focale (en pixels) / w
     const focal = camera.projectionMatrix.elements[5] * hh
+    const we = this.matrixWorld.elements
+    const ws = Math.max(Math.hypot(we[0], we[1], we[2]), Math.hypot(we[4], we[5], we[6]), Math.hypot(we[8], we[9], we[10]))
     const chunks = this.chunks
     const nChunks = Math.min(Math.ceil(n / CHUNK), chunks.length / 4)
     let best = Infinity
@@ -238,7 +241,7 @@ export class FatLine extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
       // début de paquet : écarté d'emblée s'il est loin du pointeur et entièrement devant la caméra
       if (k % CHUNK === 0 && k / CHUNK < nChunks && maxPx < Infinity) {
         const j = (k / CHUNK) * 4
-        const r = chunks[j + 3]
+        const r = chunks[j + 3] * ws
         const vx = chunks[j]
         const vy = chunks[j + 1]
         const vz = chunks[j + 2]

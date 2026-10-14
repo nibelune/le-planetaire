@@ -5,6 +5,7 @@ import { AU_KM, DEG, J2000 } from './constants'
 import { eqjToScene } from './frames'
 import { orbitPosition } from './kepler'
 import type { SpacecraftTracks } from './spacecraft'
+import { landerState, surfaceVector, type SurfaceState } from './surface'
 
 /** Cache des objets astronomy-engine pour une date donnée (une seule évaluation par image). */
 class AeFrame {
@@ -23,6 +24,9 @@ class AeFrame {
 }
 
 const ae = new AeFrame()
+const _st: SurfaceState = { lat: 0, lon: 0, km: 0 }
+const _sq = new Quaternion()
+const _zero = new Vector3()
 
 /** Position héliocentrique (axes scène, km) d'une planète. */
 export function planetHelio(body: Astronomy.Body, jd: number, out: Vector3): Vector3 {
@@ -63,6 +67,15 @@ export function relativePosition(def: BodyDef, jd: number, out: Vector3, tracks?
       return true
     case 'spacecraft':
       return tracks ? tracks.position(e.id, jd, out) : false
+    case 'surface': {
+      // point de l'ellipsoïde du parent, tourné avec lui
+      const b = e.body
+      const r = b.radiusKm
+      landerState(e.id, jd, _st)
+      surfaceVector(_st.lat, _st.lon, b.radii ?? [r, r, r], out)
+      out.applyQuaternion(bodyOrientation(b, jd, _zero, _sq))
+      return true
+    }
   }
 }
 

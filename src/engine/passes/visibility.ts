@@ -30,12 +30,18 @@ export function computeVisibility(
       if (p.def.kind === 'dwarf') f *= layers.dwarfs
     } else if (d.kind === 'dwarf' || d.kind === 'kbo' || d.kind === 'asteroid') {
       f *= layers.dwarfs
+    } else if (d.kind === 'lander' && n.parent) {
+      // engins posés : seulement quand l'astre est assez grand à l'écran pour les situer
+      const parentPx = n.parent.displayRadius * n.parent.pxPerUnit
+      f *= layers.landers * smoothstep(45, 110, parentPx)
     } else if (d.kind === 'comet') {
       f *= layers.comets
     } else if (d.kind === 'spacecraft') {
       f *= layers.spacecraft
     }
     if (n.id === ids.focusId || n.id === ids.selectedId) f = Math.max(f, n.valid ? 1 : 0)
+    // un engin posé de l'autre côté de l'astre reste caché, même suivi ou sélectionné
+    if (d.kind === 'lander') f *= n.horizon
     n.fade = f
   }
 }

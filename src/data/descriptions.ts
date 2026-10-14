@@ -313,4 +313,59 @@ export const DESCRIPTIONS: Record<string, Localized> = {
     fr: "Lancé le 21 octobre 2011 par le premier Soyouz jamais tiré de Kourou, GSAT0101 est l'un des deux tout premiers satellites opérationnels de Galileo, le système de navigation européen. Comme ses frères, il porte le prénom d'un enfant lauréat d'un concours de dessin : Thijs, un jeune Belge. La constellation tourne à 23 222 km d'altitude sur trois plans orbitaux, cadencée par des horloges à maser à hydrogène parmi les plus stables jamais envoyées dans l'espace.",
     en: "Launched on 21 October 2011 by the first Soyuz ever flown from Kourou, GSAT0101 is one of the first two operational satellites of Galileo, Europe's navigation system. Like its siblings it bears the first name of a child who won a drawing competition: Thijs, from Belgium. The constellation circles 23,222 km up in three orbital planes, paced by hydrogen-maser clocks among the most stable ever sent into space.",
   },
+
+  // Engins posés sur Mars
+  mars3: {
+    fr: "Le 2 décembre 1971, l'atterrisseur soviétique de Mars 3 réussit le premier atterrissage en douceur sur Mars, en pleine tempête de poussière planétaire. Il commença à transmettre une image, interrompue au bout d'une vingtaine de secondes et sans aucun détail ; le contact ne fut jamais rétabli. Des images de la sonde américaine MRO montrent peut-être, dans le cratère Ptolemaeus, son parachute et son bouclier : son site n'est connu qu'approximativement.",
+    en: "On 2 December 1971 the Soviet Mars 3 lander made the first soft landing on Mars, in the middle of a planet-wide dust storm. It began sending an image that stopped after about twenty seconds, showing no detail, and contact was never regained. Pictures from NASA's MRO orbiter may show its parachute and heat shield in Ptolemaeus crater: its site is known only approximately.",
+  },
+  viking1: {
+    fr: "Premier engin à fonctionner durablement sur Mars, l'atterrisseur de Viking 1 s'est posé le 20 juillet 1976 dans Chryse Planitia. Il a transmis les premières images nettes de la surface, un désert de cailloux sous un ciel rosé, et mené avec son jumeau les premières expériences de recherche de vie microbienne, aux résultats toujours débattus. Il a fonctionné plus de six ans, jusqu'en novembre 1982.",
+    en: "The first craft to work for long on Mars, the Viking 1 lander touched down in Chryse Planitia on 20 July 1976. It returned the first sharp images of the surface, a stony desert under a pinkish sky, and with its twin ran the first experiments looking for microbial life, whose results are still debated. It worked for more than six years, until November 1982.",
+  },
+  viking2: {
+    fr: "Posé le 3 septembre 1976 dans Utopia Planitia, bien plus au nord que son jumeau, l'atterrisseur de Viking 2 a photographié du givre recouvrant le sol pendant l'hiver martien. Ses expériences biologiques et météorologiques ont complété celles de Viking 1. Ses batteries l'ont lâché en avril 1980.",
+    en: "Landing in Utopia Planitia on 3 September 1976, much farther north than its twin, the Viking 2 lander photographed frost covering the ground during the Martian winter. Its biology and weather experiments complemented those of Viking 1. Its batteries gave out in April 1980.",
+  },
+  pathfinder: {
+    fr: "Arrivé le 4 juillet 1997 dans Ares Vallis, Mars Pathfinder a inauguré l'atterrissage par airbags : la sonde a rebondi une quinzaine de fois avant de s'immobiliser. Rebaptisée station Carl Sagan, elle a déposé le premier rover martien, Sojourner, et transmis plus de 16 000 images. Le contact a été perdu le 27 septembre 1997.",
+    en: "Arriving in Ares Vallis on 4 July 1997, Mars Pathfinder pioneered landing on airbags: the probe bounced some fifteen times before coming to rest. Renamed the Carl Sagan Memorial Station, it set down the first Mars rover, Sojourner, and returned more than 16,000 images. Contact was lost on 27 September 1997.",
+  },
+  sojourner: {
+    fr: "Premier rover à rouler sur une autre planète, Sojourner pesait à peine plus de 10 kg. Pendant près de trois mois, il a parcouru une centaine de mètres autour de l'atterrisseur Pathfinder pour analyser roches et sols ; ses opérateurs avaient baptisé les blocs Barnacle Bill ou Yogi.",
+    en: "The first rover to drive on another planet, Sojourner weighed little more than 10 kg. For nearly three months it covered about a hundred metres around the Pathfinder lander, analysing rocks and soils; its operators named the boulders Barnacle Bill and Yogi.",
+  },
+  spirit: {
+    fr: "Premier des deux rovers jumeaux de la NASA, Spirit s'est posé dans le cratère Gusev le 4 janvier 2004 pour une mission prévue de 90 jours. Il a gravi les collines Columbia et découvert près de Home Plate des sols riches en silice, trace d'anciennes sources chaudes. Ensablé à Troy en 2009, il a transmis jusqu'en mars 2010, après 7,7 km parcourus. Son tracé est ici simplifié.",
+    en: "The first of NASA's twin rovers, Spirit landed in Gusev crater on 4 January 2004 for a mission planned to last 90 days. It climbed the Columbia Hills and found silica-rich soils near Home Plate, the mark of ancient hot springs. Stuck in sand at Troy in 2009, it kept transmitting until March 2010, after driving 7.7 km. Its route is simplified here.",
+  },
+  opportunity: {
+    fr: "Posé dans le petit cratère Eagle le 25 janvier 2004, Opportunity y a trouvé dès les premières semaines des roches formées dans l'eau et des billes d'hématite, les « myrtilles ». Prévu pour 90 jours, il a roulé plus de 14 ans et parcouru 45 km jusqu'au rebord du cratère Endeavour, avant qu'une tempête de poussière planétaire ne l'éteigne en juin 2018. Son tracé est ici simplifié.",
+    en: "Landing in little Eagle crater on 25 January 2004, Opportunity found within weeks rocks formed in water and hematite spherules, the \"blueberries\". Planned for 90 days, it drove for more than 14 years and 45 km to the rim of Endeavour crater, until a planet-wide dust storm silenced it in June 2018. Its route is simplified here.",
+  },
+  phoenix: {
+    fr: "Posé le 25 mai 2008 dans les plaines arctiques de Mars, Phoenix a creusé le sol avec son bras robotisé et mis au jour de la glace d'eau à quelques centimètres sous la surface. Il a aussi détecté des perchlorates et vu de la neige tomber des nuages, qui s'évaporait avant d'atteindre le sol. L'hiver polaire l'a fait taire en novembre 2008.",
+    en: "Landing in the Martian arctic plains on 25 May 2008, Phoenix dug into the soil with its robotic arm and exposed water ice a few centimetres below the surface. It also detected perchlorates and watched snow falling from clouds, vanishing before it reached the ground. The polar winter silenced it in November 2008.",
+  },
+  curiosity: {
+    fr: "Grand comme une voiture et alimenté par un générateur nucléaire, Curiosity s'est posé le 6 août 2012 dans le cratère Gale, suspendu sous une grue volante. Il a montré que le cratère avait abrité un lac capable d'accueillir la vie, puis entrepris l'ascension du mont Sharp, dont les couches racontent l'assèchement de Mars. Son tracé est celui publié par la NASA.",
+    en: "Car-sized and nuclear-powered, Curiosity was lowered into Gale crater by a flying sky crane on 6 August 2012. It showed that the crater once held a lake that could have supported life, then began climbing Mount Sharp, whose layers record how Mars dried out. Its route is the one published by NASA.",
+  },
+  insight: {
+    fr: "Posé le 26 novembre 2018 dans Elysium Planitia, InSight a écouté Mars de l'intérieur. Son sismomètre a enregistré plus de 1 300 séismes martiens, qui ont permis de mesurer l'épaisseur de la croûte et la taille du noyau. Couverts de poussière, ses panneaux solaires ont fini par s'éteindre en décembre 2022.",
+    en: "Landing in Elysium Planitia on 26 November 2018, InSight listened to Mars from the inside. Its seismometer recorded more than 1,300 marsquakes, which revealed the thickness of the crust and the size of the core. Its dust-covered solar panels finally failed in December 2022.",
+  },
+  perseverance: {
+    fr: "Héritier de Curiosity, Perseverance s'est posé le 18 février 2021 dans le cratère Jezero, un ancien lac avec son delta. Il cherche des traces de vie passée et prélève des échantillons de roche, scellés dans des tubes que de futures missions pourraient rapporter sur Terre. Il a emporté l'hélicoptère Ingenuity et l'expérience MOXIE, qui a produit de l'oxygène à partir de l'air martien. Son tracé est celui publié par la NASA.",
+    en: "Curiosity's successor, Perseverance landed on 18 February 2021 in Jezero crater, an ancient lake with its delta. It looks for signs of past life and collects rock samples sealed in tubes that future missions could bring back to Earth. It carried the Ingenuity helicopter and the MOXIE experiment, which made oxygen from Martian air. Its route is the one published by NASA.",
+  },
+  ingenuity: {
+    fr: "Premier engin motorisé à voler sur une autre planète, Ingenuity a décollé le 19 avril 2021 dans le cratère Jezero. Prévu pour cinq vols de démonstration, ce petit hélicoptère de 1,8 kg en a réalisé 72 en éclaireur de Perseverance, avant qu'une pale abîmée ne le cloue au sol en janvier 2024, dans les dunes de Valinor Hills. Aucune position n'étant publiée, elle est ici approchée par celle du rover.",
+    en: "The first powered aircraft to fly on another planet, Ingenuity took off in Jezero crater on 19 April 2021. Planned for five demonstration flights, the 1.8 kg helicopter made 72 as Perseverance's scout, until a damaged blade grounded it in January 2024 among the dunes of Valinor Hills. As no position is published, it is approximated here by the rover's.",
+  },
+  zhurong: {
+    fr: "Premier rover chinois sur Mars, Zhurong est descendu de l'atterrisseur de Tianwen-1 le 22 mai 2021 dans le sud d'Utopia Planitia. Il a parcouru 1,9 km en sondant le sous-sol avec son radar, qui a révélé des couches de sédiments. Mis en sommeil pour l'hiver en mai 2022, il ne s'est jamais réveillé, sans doute recouvert de poussière. Son tracé est ici simplifié.",
+    en: "China's first Mars rover, Zhurong rolled off the Tianwen-1 lander on 22 May 2021 in southern Utopia Planitia. It drove 1.9 km probing the subsurface with its radar, which revealed layers of sediment. Put into hibernation for the winter in May 2022, it never woke up, probably covered in dust. Its route is simplified here.",
+  },
+
 }

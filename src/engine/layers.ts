@@ -16,6 +16,8 @@ export interface Layers {
   satellites: boolean
   /** nuage de tous les satellites actifs */
   satcloud: boolean
+  /** engins posés sur Mars : rovers, atterrisseurs, hélicoptère */
+  landers: boolean
 }
 
 /** Poids animés des calques (0 → 1) : les bascules se font en fondu. */

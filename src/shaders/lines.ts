@@ -9,6 +9,9 @@ attribute vec3 instanceEnd;
 attribute vec2 instanceParam;
 uniform vec2 uResolution;
 uniform float uWidth;
+// rapprochement (unités de la scène) le long de la ligne de visée : même position à l'écran, profondeur
+// moindre — un tracé posé sur un globe à facettes reste devant lui sans être surélevé
+uniform float uDepthBias;
 varying float vParam;
 varying float vSide;
 
@@ -23,6 +26,10 @@ void trimSegment(const in vec4 start, inout vec4 end) {
 void main() {
   vec4 start = modelViewMatrix * vec4(instanceStart, 1.0);
   vec4 end = modelViewMatrix * vec4(instanceEnd, 1.0);
+  if (uDepthBias > 0.0) {
+    start.xyz *= max(0.5, 1.0 - uDepthBias / max(length(start.xyz), 1e-30));
+    end.xyz *= max(0.5, 1.0 - uDepthBias / max(length(end.xyz), 1e-30));
+  }
   vParam = mix(instanceParam.x, instanceParam.y, position.y);
   bool perspective = (projectionMatrix[2][3] == -1.0);
   if (perspective) {

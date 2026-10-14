@@ -12,6 +12,7 @@ const data = computed(() =>
         ['Yale Bright Star Catalog (Hoffleit & Warren)', '9 096 étoiles jusqu’à la magnitude 6,5'],
         ['NASA Planetary Fact Sheets', 'Données physiques des planètes'],
         ['CelesTrak (T. S. Kelso)', 'Éléments orbitaux GP de tous les satellites artificiels actifs'],
+        ['NASA / JPL-Caltech — MMGIS', 'Trajets de Curiosity et Perseverance sur Mars'],
       ]
     : [
         ['NASA / JPL — Solar System Dynamics', 'Mean orbital elements of moons, physical parameters, discovery circumstances · SBDB · Horizons'],
@@ -19,6 +20,7 @@ const data = computed(() =>
         ['Yale Bright Star Catalog (Hoffleit & Warren)', '9,096 stars down to magnitude 6.5'],
         ['NASA Planetary Fact Sheets', 'Physical data of the planets'],
         ['CelesTrak (T. S. Kelso)', 'GP orbital elements of all active artificial satellites'],
+        ['NASA / JPL-Caltech — MMGIS', 'Curiosity and Perseverance traverses on Mars'],
       ],
 )
 const software = ['Vue 3 (MIT)', 'three.js (MIT)', 'postprocessing (Zlib)', 'astronomy-engine (MIT)', 'Nunito & Inter (SIL OFL)']

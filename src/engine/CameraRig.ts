@@ -34,6 +34,12 @@ const _dir = new Vector3()
 const _q = new Quaternion()
 const _qi = new Quaternion()
 const UP = new Vector3(0, 1, 0)
+/** engins posés : champ embrassé à l'arrivée, distance minimale à l'engin, altitude minimale (km réels) */
+const LANDER_VIEW_KM = 900
+const LANDER_MIN_KM = 25
+const LANDER_MIN_ALT_KM = 8
+/** engins posés : vue plongeante depuis le sud, inclinée de 30° sur la verticale */
+const LANDER_TILT = (30 * Math.PI) / 180
 
 /**
  * Caméra suivant le corps focalisé (origine flottante = position affichée du corps),
@@ -59,6 +65,7 @@ export class CameraRig {
   private sunClose = false
   /** repère orbital du satellite suivi à l'image précédente : la caméra l'accompagne (la Terre reste en dessous) */
   private satFrame: { id: string; q: Quaternion } | null = null
+  // (repère suivi : orbital pour un satellite artificiel, celui de l'astre pour un engin posé)
 
   constructor(dom: HTMLElement, initial: BodyNode) {
     this.camera = new PerspectiveCamera(38, 1, 1e-7, FAR_PLANE * DEPTH_SCALE)
@@ -131,6 +138,8 @@ export class CameraRig {
       const meta = d.kind === 'spacecraft' ? SPACECRAFT.find((s) => s.id === d.id) : SATELLITES.find((s) => s.id === d.id)
       return scale.radius((meta?.frameM ?? 3) / 1000) * 3.2
     }
+    // engin posé : la région alentour (un cratère et ses abords)
+    if (d.kind === 'lander') return scale.radius(LANDER_VIEW_KM) * Math.sqrt(portrait)
     // comète active : chevelure et queues ; éteinte (loin du Soleil) : cadrée sur son noyau, comme un astéroïde
     if (d.kind === 'comet' && cometActivity(d.activity ?? 1, n.helio.length() / AU_KM) >= COMET_WEAK) return Math.max(scale.radius(3e6), n.baseRadius * 40)
     const ringOuter = d.rings ? d.rings.outer : 0
@@ -141,6 +150,15 @@ export class CameraRig {
   /** Direction d'arrivée : vue de trois quarts, côté éclairé. */
   private arrivalDir(n: BodyNode, sun: BodyNode, out: Vector3): Vector3 {
     if (n.def.kind === 'star') return out.set(0.15, 0.42, 1).normalize()
+    // engin posé : depuis le sud, le nord de l'astre vers le haut de l'image
+    if (n.def.kind === 'lander' && n.parent) {
+      const normal = _a.subVectors(n.display, n.parent.display).normalize()
+      const north = _b.set(0, 1, 0).applyQuaternion(n.parent.quat)
+      north.addScaledVector(normal, -north.dot(normal))
+      if (north.lengthSq() < 1e-10) north.set(1, 0, 0).addScaledVector(normal, -normal.x)
+      north.normalize()
+      return out.copy(normal).multiplyScalar(Math.cos(LANDER_TILT)).addScaledVector(north, -Math.sin(LANDER_TILT)).normalize()
+    }
     // satellite : au-dessus, de côté et un peu en arrière, la Terre en toile de fond ;
     // l'écart au nadir se resserre avec l'altitude pour que le globe reste dans le cadre
     const sat = n.sat
@@ -206,7 +224,7 @@ export class CameraRig {
     this.focus = target
     target.view?.requestHi()
     // autour d'un satellite artificiel, la Terre emplit l'arrière-plan : cartes haute résolution
-    if (target.def.kind === 'satellite') target.parent?.view?.requestHi()
+    if (target.def.kind === 'satellite' || target.def.kind === 'lander') target.parent?.view?.requestHi()
     this.onFocusChange?.(target)
   }
 
@@ -236,15 +254,16 @@ export class CameraRig {
     }
     this.lastRef = ref
 
-    // caméra embarquée autour d'un satellite : elle tourne avec son repère orbital
-    const sat = this.focus.sat
-    if (sat) {
+    // caméra embarquée : autour d'un satellite, elle tourne avec son repère orbital ;
+    // au-dessus d'un engin posé, avec l'astre (le site reste sous les yeux pendant que la planète tourne)
+    const frameQ = this.focus.sat?.orbitQ ?? (this.focus.def.kind === 'lander' ? this.focus.parent?.quat : undefined)
+    if (frameQ) {
       if (this.satFrame?.id === this.focus.id) {
-        _q.copy(sat.orbitQ).multiply(_qi.copy(this.satFrame.q).invert())
+        _q.copy(frameQ).multiply(_qi.copy(this.satFrame.q).invert())
         this.camera.position.applyQuaternion(_q)
         this.flight?.dir1.applyQuaternion(_q)
-        this.satFrame.q.copy(sat.orbitQ)
-      } else this.satFrame = { id: this.focus.id, q: sat.orbitQ.clone() }
+        this.satFrame.q.copy(frameQ)
+      } else this.satFrame = { id: this.focus.id, q: frameQ.clone() }
     } else this.satFrame = null
 
     const f = this.flight
@@ -276,10 +295,20 @@ export class CameraRig {
         ? this.focus.baseRadius * 1.3
         : kind === 'spacecraft' || kind === 'satellite'
           ? this.focus.baseRadius * 0.3
-          : this.focus.displayRadius * (this.focus.view?.eqFactor ?? 1) * 1.12
+          : kind === 'lander'
+            ? scale.radius(LANDER_MIN_KM)
+            : this.focus.displayRadius * (this.focus.view?.eqFactor ?? 1) * 1.12
     this.controls.minDistance = Math.max(1e-7, minR)
     this.controls.maxDistance = scale.helioDistance(2000 * AU_KM)
     if (!this.flight) this.controls.update(dt)
+    // au-dessus d'un engin posé, la caméra ne passe jamais sous la surface de l'astre
+    const ground = kind === 'lander' ? this.focus.parent : null
+    if (ground && !this.flight) {
+      const center = _a.subVectors(ground.display, this.focus.display)
+      const off = _b.subVectors(this.camera.position, center)
+      const floor = ground.displayRadius * (ground.view?.eqFactor ?? 1) + scale.radius(LANDER_MIN_ALT_KM)
+      if (off.length() < floor) this.camera.position.copy(center).addScaledVector(off.normalize(), floor)
+    }
     // décalage de projection lissé
     const k = 1 - Math.exp(-dt * 5)
     this.offset.x += (this.offsetTarget.x - this.offset.x) * k

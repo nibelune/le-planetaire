@@ -198,6 +198,21 @@ input {
   background: linear-gradient(90deg, var(--c) 0 35%, transparent 35% 42%, #fff 42% 58%, transparent 58% 65%, var(--c) 65%);
 }
 
+/* engins posés sur Mars : petites capitales claires, pastille triangulaire */
+.lbl.k-lander {
+  color: #f4e2c6;
+  font-size: 9px;
+  letter-spacing: 0.12em;
+}
+
+.lbl.k-lander .dot {
+  opacity: 1;
+  width: 7px;
+  height: 6px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+
 .lbl.k-asteroid,
 .lbl.k-kbo {
   font-size: 9.5px;

@@ -27,6 +27,8 @@ export function category(def: BodyDef, lang: Lang): string {
       return t.kinds.spacecraft
     case 'satellite':
       return def.role ? `${t.kinds.satellite} · ${t.roles[def.role]}` : t.kinds.satellite
+    case 'lander':
+      return def.landerRole ? t.landerKinds[def.landerRole] : t.kinds.spacecraft
     case 'moon': {
       const parent = BODY_BY_ID.get(def.parent!)
       let s = t.kinds.moonOf(parent?.name[lang] ?? '')

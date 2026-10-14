@@ -7,6 +7,8 @@ import { orbitFromMeanElements, type Orbit } from '../astro/kepler'
 import { COMETS } from './comets'
 import { EXTRA_MOONS, FRENCH_NAMES, MAJOR_MOONS } from './moons'
 import { DWARFS_AND_MINOR, PLANETS, SUN } from './planets'
+import { landerSince } from '../astro/surface'
+import { LANDERS } from './landers'
 import { SATELLITES } from './satellites'
 import { SPACECRAFT } from './spacecraft'
 import type { BodyDef } from './types'
@@ -331,6 +333,31 @@ function buildCatalog(): BodyDef[] {
     })
   }
 
+  // Engins posés sur Mars (rovers, atterrisseurs, hélicoptère), visibles à partir de leur arrivée sur le sol
+  const mars = defs.find((d) => d.id === 'mars')
+  if (mars) {
+    for (const l of LANDERS) {
+      defs.push({
+        id: l.id,
+        kind: 'lander',
+        name: l.name,
+        parent: 'mars',
+        radiusKm: l.role === 'helicopter' ? 0.0006 : 0.0015,
+        major: false,
+        // engins en activité d'abord (étiquettes)
+        priority: l.end ? 5 : 4,
+        color: l.color,
+        ephem: { type: 'surface', id: l.id, body: mars },
+        rotation: { type: 'none' },
+        surface: { model: 'rock' },
+        landerRole: l.role,
+        designation: l.mission,
+        validFrom: landerSince(l),
+        info: { massKg: l.massKg, launch: l.launch, agency: l.agency },
+      })
+    }
+  }
+
   // Couleur des satellites héritée du parent, liens parent → enfants
   const byId = new Map(defs.map((d) => [d.id, d]))
   for (const d of defs) {
@@ -344,10 +371,10 @@ function buildCatalog(): BodyDef[] {
     }
   }
   for (const d of defs) {
-    if (d.kind === 'satellite' && d.parent) {
-      const p = byId.get(d.parent)
-      if (p) (p.artificial ??= []).push(d.id)
-    }
+    const p = d.parent ? byId.get(d.parent) : undefined
+    if (!p) continue
+    if (d.kind === 'satellite') (p.artificial ??= []).push(d.id)
+    else if (d.kind === 'lander') (p.landed ??= []).push(d.id)
   }
   for (const d of defs) if (d.children) d.moonCount = d.children.length
   return defs

@@ -2,11 +2,14 @@ import { AmbientLight, DirectionalLight, Group, PerspectiveCamera, PointLight, V
 import { AU_KM, SUN_RADIUS_KM } from '../astro/constants'
 import { bodyOrientation, relativePosition } from '../astro/ephemeris'
 import type { SpacecraftTracks } from '../astro/spacecraft'
+import { landerEnd } from '../astro/surface'
 import { CATALOG } from '../data/catalog'
+import { LANDER_BY_ID } from '../data/landers'
 import { SATELLITES } from '../data/satellites'
 import type { BodyDef } from '../data/types'
 import { BodyView, type BodyShading } from '../objects/BodyView'
 import { CometView } from '../objects/CometView'
+import { LanderView } from '../objects/LanderView'
 import { MinorMoons } from '../objects/MinorMoons'
 import { OrbitTrack } from '../objects/OrbitTrack'
 import type { SatelliteSwarm } from '../objects/SatelliteSwarm'
@@ -94,7 +97,7 @@ export class Universe {
     for (const def of order) {
       const parent = def.parent ? this.byId.get(def.parent)! : null
       const node = new BodyNode(def, parent)
-      node.system = def.kind === 'moon' || def.kind === 'satellite' ? def.parent : null
+      node.system = def.kind === 'moon' || def.kind === 'satellite' || def.kind === 'lander' ? def.parent : null
       parent?.children.push(node)
       this.nodes.push(node)
       this.byId.set(def.id, node)
@@ -118,6 +121,12 @@ export class Universe {
         node.craft = new SpacecraftView(d.id, d.color, this.resolution)
         this.root.add(node.craft.group)
         this.orbitsGroup.add(node.craft.path, node.craft.localPath)
+        continue
+      }
+      if (d.kind === 'lander') {
+        node.lander = new LanderView(d, this.resolution)
+        this.root.add(node.lander.group)
+        this.orbitsGroup.add(node.lander.trackGroup)
         continue
       }
       if (d.kind === 'satellite') {
@@ -187,6 +196,11 @@ export class Universe {
         n.valid = !!this.tracks && relativePosition(d, jd, n.rel, this.tracks)
         if (n.valid) n.helio.copy(n.rel)
         continue
+      }
+      if (d.kind === 'lander') {
+        // avant son arrivée sur le sol, l'engin n'existe pas ; ensuite, il y reste
+        n.valid = jd >= (d.validFrom ?? -Infinity)
+        if (!n.valid) continue
       }
       if (d.kind === 'satellite') {
         // hors de la période où les éléments ont un sens (avant le lancement, longtemps après leur époque)
@@ -312,6 +326,7 @@ export class Universe {
       }
       if (n.comet) n.comet.update(n.helio, n.vel, n.display, origin, scale, time, n.fade)
       if (n.sat) this.updateSatellite(n, ctx)
+      if (n.lander) this.updateLander(n, ctx)
     }
     for (const g of this.minorGroups.values()) g.commit(_sunPos, 1)
     this.updateSwarm(ctx)
@@ -412,6 +427,38 @@ export class Universe {
     v.update(n.displayRadius, s, ctx.time, ctx.jd, n.sr)
   }
 
+  /** Engin posé : point lumineux, et tracé parcouru (dans le repère de l'astre) quand on s'en approche. */
+  private updateLander(n: BodyNode, ctx: FrameContext): void {
+    const v = n.lander!
+    const p = n.parent!
+    const { layers, origin, scale, jd, pixelRatio } = ctx
+    const vis = n.valid && n.fade > 0.003
+    v.group.visible = vis
+    v.glow = approach(v.glow, n.id === ctx.selectedId || n.id === ctx.hoveredId || n.id === ctx.focusId ? 1 : 0, ctx.dt)
+    if (vis) {
+      v.group.position.copy(n.display).sub(origin)
+      const meta = LANDER_BY_ID.get(n.id)
+      v.setMarker(n.fade, !!meta && jd > landerEnd(meta))
+    }
+    const line = v.track
+    if (!line) return
+    // de loin, quelques kilomètres de route ne feraient qu'un gribouillis : tracé montré de près seulement
+    const near = smoothstep(220, 700, p.displayRadius * p.pxPerUnit)
+    const weight = near * layers.landers * Math.max(layers.orbits, layers.trails)
+    const show = n.valid && weight > 0.003 && p.fade > 0.003
+    v.trackGroup.visible = show
+    if (!show) return
+    v.trackGroup.position.copy(p.display).sub(origin)
+    v.trackGroup.quaternion.copy(p.quat)
+    v.trackGroup.scale.setScalar(scale.radius(1))
+    const r = p.def.radiusKm
+    v.updateTrack(jd, p.def.radii ?? [r, r, r])
+    line.setParts(layers.orbits, layers.trails)
+    line.uniforms.uOpacity.value = (0.6 + 0.4 * v.glow) * weight
+    line.uniforms.uWidth.value = (1.3 + 0.7 * v.glow) * pixelRatio
+    line.uniforms.uDepthBias.value = scale.radius(0.5)
+  }
+
   /** Satellite artificiel : l'attitude est tenue à jour même hors de vue (elle sert au cadrage d'arrivée des vols). */
   private updateSatellite(n: BodyNode, ctx: FrameContext): void {
     n.sat!.group.visible = n.fade > 0.003
@@ -459,7 +506,7 @@ export class Universe {
     let best: BodyNode | null = null
     let bestScore = Infinity
     for (const n of this.nodes) {
-      const lines = n.orbit ? [n.orbit.line] : n.craft ? [n.craft.path, n.craft.localPath] : null
+      const lines = n.orbit ? [n.orbit.line] : n.craft ? [n.craft.path, n.craft.localPath] : n.lander?.track ? [n.lander.track] : null
       if (!lines || n.fade < 0.3) continue
       for (const line of lines) {
         const d = line.distanceTo(x, y, camera, this.lastViewport, PATH_MIN_ALPHA, PATH_PICK_PX)

@@ -2,6 +2,7 @@ import { Quaternion, Vector3 } from 'three'
 import type { BodyDef } from '../data/types'
 import type { BodyView } from '../objects/BodyView'
 import type { CometView } from '../objects/CometView'
+import type { LanderView } from '../objects/LanderView'
 import type { MinorMoons } from '../objects/MinorMoons'
 import type { OrbitTrack } from '../objects/OrbitTrack'
 import type { SatelliteView } from '../objects/SatelliteView'
@@ -42,6 +43,8 @@ export class BodyNode {
   occlusion = 0
   /** caché (occlusion > 0,5) */
   occluded = false
+  /** engins posés : au-dessus de l'horizon vu de la caméra (0 → 1, en fondu près du limbe) */
+  horizon = 1
   pxPerUnit = 1
   view?: BodyView
   sun?: SunView
@@ -49,6 +52,7 @@ export class BodyNode {
   comet?: CometView
   craft?: SpacecraftView
   sat?: SatelliteView
+  lander?: LanderView
   minor?: { group: MinorMoons; index: number }
 
   constructor(

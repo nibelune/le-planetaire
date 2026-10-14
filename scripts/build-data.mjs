@@ -507,9 +507,140 @@ async function buildSatellites() {
   fs.writeFileSync(path.join(GEN, 'satellites.json'), JSON.stringify(notable, null, 1))
 }
 
+// ---------------------------------------------------------------------------------------------- rovers martiens
+// Tracés officiels NASA/JPL-Caltech (MMGIS) : Curiosity (point d'arrivée de chaque trajet, avec son sol)
+// et Perseverance (tracé de chaque trajet, avec son sol). Un trajet est parcouru en fin d'après-midi martien
+// de son sol (les deux rovers se sont posés vers 15–16 h, heure locale). Convention partagée avec l'application
+// (src/astro/surface.ts) : entre deux points espacés de plus de DRIVE_D, le rover reste sur le premier puis roule
+// pendant les DRIVE_D derniers jours ; sinon, il avance régulièrement. Chaque fin de trajet est conservée.
+// Sortie : public/data/rovers.json, temps en jours depuis J2000, distance cumulée officielle (km).
+const SOL_D = 88775.244 / 86400
+const DRIVE_D = 0.08
+const MARS_R_KM = 3389.5
+const isoToJd = (iso) => Date.parse(iso) / 86400000 + 2440587.5
+const ROVER_TRACKS = [
+  { id: 'curiosity', landing: '2012-08-06T05:17:57Z', file: 'MSL/Layers/json/MSL_waypoints.json', cache: 'mmgis_MSL_waypoints.json' },
+  {
+    id: 'perseverance',
+    landing: '2021-02-18T20:55:00Z',
+    file: 'M20/Layers/json/M20_traverse.json',
+    cache: 'mmgis_M20_traverse.json',
+    // position actuelle : odométrie officielle, à laquelle la somme des longueurs de trajets est ramenée
+    current: 'M20/Layers/json/M20_waypoints_current.json',
+    currentCache: 'mmgis_M20_waypoints_current.json',
+  },
+]
+
+/** Simplification de Douglas-Peucker (points [lon, lat, …], tolérance en km) ; extrémités conservées. */
+function simplify(pts, tolKm) {
+  if (pts.length < 3) return pts
+  const kx = (MARS_R_KM * Math.PI) / 180
+  const xy = pts.map(([lon, lat]) => [lon * kx * Math.cos((lat * Math.PI) / 180), lat * kx])
+  const keep = new Uint8Array(pts.length)
+  keep[0] = keep[pts.length - 1] = 1
+  const stack = [[0, pts.length - 1]]
+  while (stack.length) {
+    const [a, b] = stack.pop()
+    const [ax, ay] = xy[a]
+    const [bx, by] = xy[b]
+    const dx = bx - ax
+    const dy = by - ay
+    const len2 = dx * dx + dy * dy
+    let worst = -1
+    let worstD = tolKm
+    for (let k = a + 1; k < b; k++) {
+      const t = len2 > 0 ? Math.max(0, Math.min(1, ((xy[k][0] - ax) * dx + (xy[k][1] - ay) * dy) / len2)) : 0
+      const d = Math.hypot(ax + t * dx - xy[k][0], ay + t * dy - xy[k][1])
+      if (d > worstD) {
+        worstD = d
+        worst = k
+      }
+    }
+    if (worst > 0) {
+      keep[worst] = 1
+      stack.push([a, worst], [worst, b])
+    }
+  }
+  return pts.filter((_, k) => keep[k])
+}
+
+async function buildRovers() {
+  console.log('Rovers martiens (NASA MMGIS)')
+  const out = { source: 'NASA/JPL-Caltech MMGIS', tracks: {} }
+  for (const r of ROVER_TRACKS) {
+    const json = JSON.parse(await fetchCached('https://mars.nasa.gov/mmgis-maps/' + r.file, r.cache))
+    const landing = isoToJd(r.landing)
+    const solEnd = (sol) => landing + sol * SOL_D
+    // points [lon, lat, jd, km], dates croissantes
+    const pts = []
+    const push = (lon, lat, jd, km) => {
+      const last = pts[pts.length - 1]
+      if (last && jd < last[2]) jd = last[2]
+      if (last && last[0] === lon && last[1] === lat) return
+      pts.push([lon, lat, jd, km])
+    }
+    if (r.id === 'curiosity') {
+      // un point par trajet : son arrivée (plusieurs trajets le même sol : répartis dans l'après-midi)
+      const wps = json.features.map((f) => f.properties).filter((p) => Number.isFinite(p.lon) && Number.isFinite(p.lat))
+      wps.sort((a, b) => a.sol - b.sol || a.dist_total_m - b.dist_total_m)
+      const perSol = new Map()
+      for (const p of wps) perSol.set(p.sol, (perSol.get(p.sol) ?? 0) + 1)
+      const seen = new Map()
+      const kx = (MARS_R_KM * Math.PI) / 180
+      for (const p of wps) {
+        const k = seen.get(p.sol) ?? 0
+        seen.set(p.sol, k + 1)
+        const n = perSol.get(p.sol)
+        // quelques points sans distance cumulée (0) : complétée par la distance depuis le point précédent
+        const prev = pts[pts.length - 1]
+        const step = prev ? Math.hypot((p.lon - prev[0]) * kx * Math.cos((p.lat * Math.PI) / 180), (p.lat - prev[1]) * kx) : 0
+        const km = Math.max(prev ? prev[3] + (p.dist_total_m > 0 ? 0 : step) : 0, p.dist_total_m > 0 ? p.dist_total_m / 1000 : 0)
+        push(p.lon, p.lat, solEnd(p.sol) - DRIVE_D * (1 - (k + 1) / n), km)
+      }
+    } else {
+      const drives = json.features.slice().sort((a, b) => a.properties.SCLK_START - b.properties.SCLK_START)
+      let km = 0
+      for (const f of drives) {
+        const coords = simplify(f.geometry.coordinates, 0.004)
+        const t1 = solEnd(f.properties.sol)
+        const t0 = t1 - DRIVE_D
+        // distance officielle du trajet répartie le long de sa géométrie
+        const kx = (MARS_R_KM * Math.PI) / 180
+        const seg = [0]
+        for (let k = 1; k < coords.length; k++) {
+          const [lo0, la0] = coords[k - 1]
+          const [lo1, la1] = coords[k]
+          seg.push(seg[k - 1] + Math.hypot((lo1 - lo0) * kx * Math.cos((la1 * Math.PI) / 180), (la1 - la0) * kx))
+        }
+        const geo = seg[seg.length - 1] || 1
+        const len = (f.properties.length ?? geo * 1000) / 1000
+        coords.forEach(([lon, lat], k) => push(lon, lat, t0 + (DRIVE_D * seg[k]) / geo, km + (len * seg[k]) / geo))
+        km += len
+      }
+      if (r.current) {
+        const cur = JSON.parse(await fetchCached('https://mars.nasa.gov/mmgis-maps/' + r.current, r.currentCache))
+        const official = cur.features?.[0]?.properties?.dist_total_m / 1000
+        if (official > 0 && km > 0) for (const p of pts) p[3] *= official / km
+      }
+    }
+    const J2000 = 2451545
+    out.tracks[r.id] = {
+      t: pts.map((p) => +(p[2] - J2000).toFixed(3)),
+      lon: pts.map((p) => +p[0].toFixed(5)),
+      lat: pts.map((p) => +p[1].toFixed(5)),
+      km: pts.map((p) => +p[3].toFixed(3)),
+    }
+    const last = pts[pts.length - 1]
+    console.log(`  ✓ ${r.id} : ${pts.length} points, ${last[3].toFixed(2)} km, dernier trajet ${new Date((last[2] - 2440587.5) * 86400000).toISOString().slice(0, 10)}`)
+  }
+  fs.writeFileSync(path.join(PUB, 'rovers.json'), JSON.stringify(out))
+  console.log(`  rovers.json : ${(fs.statSync(path.join(PUB, 'rovers.json')).size / 1024).toFixed(0)} Ko`)
+}
+
 const only = args.only
 if (!only || only === 'moons') await buildMoons()
 if (!only || only === 'smallbodies') await buildSmallBodies()
 if (!only || only === 'spacecraft') await buildSpacecraft()
 if (!only || only === 'satellites') await buildSatellites()
+if (!only || only === 'rovers') await buildRovers()
 console.log('Terminé.')

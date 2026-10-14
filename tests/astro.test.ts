@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { AU_KM, GM_SUN_KM3_D2 } from '../src/astro/constants'
 import { orbitFromState, orbitPosition, solveKepler, type Orbit } from '../src/astro/kepler'
 import { planetHelio, relativePosition } from '../src/astro/ephemeris'
@@ -315,7 +315,7 @@ describe('Étapes de rendu (sans WebGL)', () => {
     Object.assign(earth, { pxPerUnit: 100, displayRadius: 0.1, baseRadius: 0.05 }) // grossie : 10 px
     earth.display.set(0, 0, 0)
     moon.display.set(0.05, 0, 0) // 5 px du centre : noyée dans le disque
-    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1 }
+    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1, landers: 1 }
     computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, () => 0)
     expect(moon.fade).toBe(0)
     moon.display.set(1, 0, 0) // bien séparée
@@ -346,3 +346,54 @@ describe('Lignes cliquables', () => {
     expect(line.distanceTo(100, 50, camera, viewport, 0.03)).toBe(Infinity)
   })
 })
+
+describe('Engins posés sur Mars', () => {
+  it('position en surface : latitude et longitude retrouvées dans le repère de Mars', async () => {
+    const { bodyOrientation } = await import('../src/astro/ephemeris')
+    const { landerState } = await import('../src/astro/surface')
+    const curiosity = BODY_BY_ID.get('curiosity')!
+    const mars = BODY_BY_ID.get('mars')!
+    const jd = jdFromDate(new Date('2013-01-01T00:00:00Z'))
+    const rel = new Vector3()
+    expect(relativePosition(curiosity, jd, rel)).toBe(true)
+    // retour au repère du corps : X méridien origine, Y nord, Z ouest
+    const q = bodyOrientation(mars, jd, new Vector3(), new Quaternion()).invert()
+    const b = rel.clone().applyQuaternion(q)
+    const lat = (Math.asin(b.y / b.length()) * 180) / Math.PI
+    const lon = (((Math.atan2(-b.z, b.x) * 180) / Math.PI) % 360 + 360) % 360
+    const s = landerState('curiosity', jd)
+    expect(lat).toBeCloseTo(s.lat, 6)
+    expect(lon).toBeCloseTo(s.lon, 6)
+    // à la surface de l'ellipsoïde (3 376 à 3 396 km)
+    expect(b.length()).toBeGreaterThan(3376)
+    expect(b.length()).toBeLessThan(3397)
+  })
+
+  it('tracé : arrêt entre deux trajets, puis trajet pendant ses derniers instants', async () => {
+    const { DRIVE_D, segmentFraction } = await import('../src/astro/surface')
+    const t = Float64Array.from([0, 10])
+    expect(segmentFraction(t, 0, 5)).toBe(0)
+    expect(segmentFraction(t, 0, 10 - DRIVE_D / 2)).toBeCloseTo(0.5, 9)
+    expect(segmentFraction(t, 0, 10)).toBe(1)
+    // points rapprochés (pendant un trajet) : progression régulière
+    expect(segmentFraction(Float64Array.from([0, DRIVE_D / 2]), 0, DRIVE_D / 4)).toBeCloseTo(0.5, 9)
+  })
+
+  it('trajets officiels : dates croissantes, distance croissante, départ au site d’atterrissage', async () => {
+    const fs = await import('node:fs')
+    const { LANDER_BY_ID } = await import('../src/data/landers')
+    const json = JSON.parse(fs.readFileSync(new URL('../public/data/rovers.json', import.meta.url), 'utf8'))
+    for (const id of ['curiosity', 'perseverance']) {
+      const tr = json.tracks[id]
+      const meta = LANDER_BY_ID.get(id)!
+      expect(tr.t.length).toBeGreaterThan(500)
+      for (let k = 1; k < tr.t.length; k++) {
+        expect(tr.t[k]).toBeGreaterThanOrEqual(tr.t[k - 1])
+        expect(tr.km[k]).toBeGreaterThanOrEqual(tr.km[k - 1] - 1e-6)
+      }
+      expect(Math.abs(tr.lat[0] - meta.lat)).toBeLessThan(0.01)
+      expect(Math.abs(tr.lon[0] - meta.lon)).toBeLessThan(0.01)
+    }
+  })
+})
+

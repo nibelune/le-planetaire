@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { Quaternion, Vector3 } from 'three'
 import { AU_KM, EARTH_EQ_RADIUS_KM, EARTH_RADIUS_KM } from '../astro/constants'
 import { COMET_ACTIVE, COMET_WEAK, cometActivity } from '../objects/CometView'
 import { meanMotion } from '../astro/kepler'
+import { bodyOrientation } from '../astro/ephemeris'
+import { landerEnd, landerState, surfaceVector } from '../astro/surface'
 import { dateFromJd } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
+import { LANDER_BY_ID } from '../data/landers'
 import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
 import { category, description } from '../ui/bodyInfo'
@@ -38,8 +42,26 @@ const live = computed(() => {
     // comètes : activité selon la distance au Soleil (même loi que le rendu de la chevelure et des queues)
     cometActivity: d.kind === 'comet' && n.valid ? cometActivity(d.activity ?? 1, n.helio.length() / AU_KM) : null,
     orbitalSpeed: sat && n.valid ? n.vel.length() / 86400 : null,
+    // engins posés : coordonnées et distance parcourue à la date affichée
+    surface: d.kind === 'lander' && n.valid ? landerState(d.id, app.jd) : null,
   }
 })
+
+/**
+ * Heure solaire locale d'un site (heures de l'astre, 0–24) et hauteur du Soleil (degrés) :
+ * longitude du point subsolaire dans le repère du corps, comparée à celle du site.
+ */
+function solarTime(bodyId: string, lat: number, lon: number): { hours: number; elevation: number } | null {
+  const b = engineRef.value?.node(bodyId)
+  if (!b) return null
+  const q = bodyOrientation(b.def, app.jd, b.rel, new Quaternion()).invert()
+  const sun = b.helio.clone().negate().normalize().applyQuaternion(q)
+  const lonSun = (Math.atan2(-sun.z, sun.x) * 180) / Math.PI
+  const r = b.def.radiusKm
+  const normal = surfaceVector(lat, lon, b.def.radii ?? [r, r, r], new Vector3()).normalize()
+  const dl = ((((lon - lonSun) % 360) + 540) % 360) - 180
+  return { hours: (12 + dl / 15 + 24) % 24, elevation: (Math.asin(Math.max(-1, Math.min(1, normal.dot(sun)))) * 180) / Math.PI }
+}
 
 function speedOf(id: string): number | null {
   const e = engineRef.value
@@ -62,7 +84,8 @@ const rows = computed<Row[]>(() => {
   const i = d.info
   const out: Row[] = []
   const lv = live.value
-  if (d.kind !== 'spacecraft' && d.kind !== 'satellite') {
+  if (d.kind === 'lander') out.push(...landerRows(d.id))
+  if (d.kind !== 'spacecraft' && d.kind !== 'satellite' && d.kind !== 'lander') {
     const r = d.radii
     const triaxial = r && r[0] !== r[2]
     const oblate = r && r[0] === r[2] && r[0] !== r[1]
@@ -126,6 +149,35 @@ const rows = computed<Row[]>(() => {
   return out
 })
 
+/** Fiche d'un engin posé : arrivée, site, position du jour, état de la mission, distance parcourue. */
+function landerRows(id: string): Row[] {
+  const m = LANDER_BY_ID.get(id)
+  if (!m) return []
+  const L = app.lang
+  const t = tr.value.data
+  const out: Row[] = []
+  const day = (iso: string) => formatDate(L, new Date(iso.length <= 10 ? `${iso}T00:00:00Z` : iso), false)
+  out.push({ k: t.landing, v: day(m.landing) })
+  if (m.deploy) out.push({ k: t.onGround, v: day(m.deploy) })
+  out.push({ k: t.site, v: m.site[L] })
+  const s = live.value?.surface
+  if (s) {
+    const lat = `${num(L, Math.abs(s.lat), 2)}° ${s.lat >= 0 ? 'N' : 'S'}`
+    const lon = `${num(L, ((s.lon % 360) + 360) % 360, 2)}° E`
+    out.push({ k: m.approx ? t.approxPosition : t.position, v: `${lat} · ${lon}`, live: !!m.track })
+    if (m.role === 'rover' && s.km > 0) out.push({ k: t.driven, v: `${num(L, s.km, s.km < 10 ? 2 : 1)} km`, live: !!m.track })
+    const st = solarTime('mars', s.lat, s.lon)
+    if (st) {
+      const h = Math.floor(st.hours)
+      const min = Math.floor((st.hours - h) * 60)
+      out.push({ k: t.localTime, v: `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')} · ${st.elevation > 0 ? t.day : t.night}`, live: true })
+    }
+  }
+  const ended = app.jd > landerEnd(m)
+  out.push(ended && m.end ? { k: t.lastContact, v: day(m.end) } : { k: t.status, v: t.active, live: true })
+  return out
+}
+
 const atmosphere = computed(() => {
   const a = def.value?.info.atmosphere
   if (!a) return null
@@ -140,6 +192,7 @@ const outOfRange = computed(() => {
   const d = def.value
   if (!live.value || live.value.valid || !d) return null
   if (d.kind === 'satellite') return app.jd < (d.validFrom ?? -Infinity) ? tr.value.notLaunched : tr.value.beyondElements
+  if (d.kind === 'lander') return tr.value.notLanded
   return tr.value.outOfRange
 })
 
@@ -193,7 +246,7 @@ function goParent() {
       </header>
 
       <div class="scroll content">
-        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite'" :def="def" />
+        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander'" :def="def" />
         <p v-if="desc" class="desc display">{{ desc }}</p>
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
         <button v-if="passage" class="travel" @click="goPassage">

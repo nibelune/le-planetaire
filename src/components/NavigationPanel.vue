@@ -23,6 +23,7 @@ const sections = computed(() => [
   { key: 'comets', items: byKind('comet') },
   { key: 'spacecraft', items: byKind('spacecraft') },
   { key: 'satellites', items: byKind('satellite') },
+  { key: 'landers', items: byKind('lander') },
 ])
 
 /** satellites de chaque corps, triés par distance — le catalogue est figé : calculé une seule fois */
@@ -76,6 +77,9 @@ watch(
     } else if (d?.kind === 'satellite' && d.parent) {
       expanded.value = new Set([...expanded.value, d.parent])
       showMinor.value = new Set([...showMinor.value, artKey(d.parent)])
+    } else if (d?.kind === 'lander' && d.parent) {
+      expanded.value = new Set([...expanded.value, d.parent])
+      showMinor.value = new Set([...showMinor.value, landKey(d.parent)])
     }
   },
 )
@@ -95,6 +99,13 @@ function toggle(id: string) {
 const artKey = (id: string) => `${id}:artificial`
 const ARTIFICIAL = new Map(CATALOG.filter((d) => d.artificial?.length).map((d) => [d.id, d.artificial!.map((c) => BODY_BY_ID.get(c)!)]))
 const artificialOf = (id: string) => ARTIFICIAL.get(id) ?? []
+/** engins posés à la surface d'un astre (Mars) */
+const landKey = (id: string) => `${id}:landed`
+const LANDED = new Map(CATALOG.filter((d) => d.landed?.length).map((d) => [d.id, d.landed!.map((c) => BODY_BY_ID.get(c)!)]))
+const landedOf = (id: string) => LANDED.get(id) ?? []
+/** compteur entre parenthèses : satellites artificiels (Terre) ou engins posés (Mars) */
+const extraCount = (d: BodyDef) => d.artificial?.length ?? d.landed?.length ?? 0
+const extraTitle = (d: BodyDef) => (d.artificial?.length ? tr.value.artificialCount(d.artificial.length) : tr.value.landedCount(d.landed?.length ?? 0))
 function toggleMinor(id: string) {
   const s = new Set(showMinor.value)
   if (s.has(id)) s.delete(id)
@@ -154,7 +165,7 @@ function onKey(ev: KeyboardEvent) {
                   <span class="swatch" :class="d.kind" :style="{ '--c': d.color }" />
                   <span class="name" :class="{ big: d.kind === 'planet' || d.kind === 'star' }">{{ d.name[app.lang] }}</span>
                   <span v-if="d.moonCount" class="count"
-                    >{{ d.moonCount }}<span v-if="d.artificial?.length" class="art" :title="tr.artificialCount(d.artificial.length)"> ({{ d.artificial.length }})</span></span
+                    >{{ d.moonCount }}<span v-if="extraCount(d)" class="art" :title="extraTitle(d)"> ({{ extraCount(d) }})</span></span
                   >
                 </button>
                 <button v-if="d.moonCount" class="chev" :class="{ open: expanded.has(d.id) }" :aria-label="tr.moonsCount(d.moonCount)" @click="toggle(d.id)">
@@ -191,6 +202,20 @@ function onKey(ev: KeyboardEvent) {
                     <li v-for="m in artificialOf(d.id)" :key="m.id">
                       <button class="row moon artificial" :class="{ selected: app.selectedId === m.id }" @click="go(m.id)" @mouseenter="hover(m.id)" @mouseleave="hover(null)">
                         <span class="swatch satellite" :style="{ '--c': m.color }" />
+                        <span class="name">{{ m.name[app.lang] }}</span>
+                      </button>
+                    </li>
+                  </ul>
+                </li>
+                <li v-if="d.landed?.length">
+                  <button class="more" @click="toggleMinor(landKey(d.id))">
+                    <Icon name="chevron" :size="12" :class="{ rot: showMinor.has(landKey(d.id)) }" />
+                    {{ tr.landedCount(d.landed.length) }}
+                  </button>
+                  <ul v-if="showMinor.has(landKey(d.id))" class="minor">
+                    <li v-for="m in landedOf(d.id)" :key="m.id">
+                      <button class="row moon artificial" :class="{ selected: app.selectedId === m.id }" @click="go(m.id)" @mouseenter="hover(m.id)" @mouseleave="hover(null)">
+                        <span class="swatch lander" :style="{ '--c': m.color }" />
                         <span class="name">{{ m.name[app.lang] }}</span>
                       </button>
                     </li>
@@ -344,6 +369,14 @@ ul {
   border-radius: 1px;
   background: linear-gradient(90deg, var(--c) 0 35%, transparent 35% 42%, color-mix(in srgb, var(--c) 100%, white 35%) 42% 58%, transparent 58% 65%, var(--c) 65%);
   box-shadow: 0 0 6px color-mix(in srgb, var(--c) 40%, transparent);
+}
+/* engin posé : petit triangle */
+.swatch.lander {
+  width: 9px;
+  height: 8px;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  box-shadow: none;
 }
 .artificial .swatch {
   margin-left: 2px;

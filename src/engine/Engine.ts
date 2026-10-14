@@ -4,6 +4,8 @@ import { HalfFloatType, NoToneMapping, PMREMGenerator, Scene, SRGBColorSpace, Te
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { AU_KM, J2000, KM_PER_UNIT } from '../astro/constants'
 import { SpacecraftTracks } from '../astro/spacecraft'
+import { setOfficialTracks } from '../astro/surface'
+import { fetchOk } from '../data/load'
 import { SimClock } from '../astro/time'
 import type { Lang, Localized } from '../data/types'
 import { Belts } from '../objects/Belts'
@@ -36,7 +38,7 @@ export interface EngineEvents {
 }
 
 /** Échecs de chargement signalés à l'interface. */
-export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest'
+export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest' | 'rovers'
 
 export type Quality = 'high' | 'medium'
 
@@ -64,7 +66,7 @@ export class Engine {
   starfield!: Starfield
   belts!: Belts
   labels!: LabelLayer
-  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true }
+  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true, landers: true }
   /** avancement linéaire de chaque fondu de calque, et poids adoucis qui en découlent */
   private layerProgress = Object.fromEntries(Object.keys(this.layers).map((k) => [k, 1])) as LayerWeights
   private layerWeights = { ...this.layerProgress }
@@ -297,6 +299,21 @@ export class Engine {
     this.secondaryStarted = true
     this.loadTracks()
     this.loadSwarm()
+    this.loadRovers()
+  }
+
+  /** Trajets officiels de Curiosity et Perseverance (avant leur arrivée : site d'atterrissage). */
+  private roversLoaded = false
+  private loadRovers(): void {
+    if (this.roversLoaded) return
+    fetchOk(this.base + 'data/rovers.json')
+      .then((r) => r.json())
+      .then((json) => {
+        if (this.disposed) return
+        setOfficialTracks(json)
+        this.roversLoaded = true
+      })
+      .catch((e) => this.notice('rovers', e))
   }
 
   private loadStars(): void {
@@ -327,6 +344,7 @@ export class Engine {
     if (this.disposed) return
     if (kind === 'tracks') this.loadTracks()
     else if (kind === 'satellites') this.loadSwarm()
+    else if (kind === 'rovers') this.loadRovers()
     else if (kind === 'stars') this.loadStars()
   }
 

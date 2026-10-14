@@ -4,10 +4,13 @@ import type { Matrix3 } from 'three'
 export type Lang = 'fr' | 'en'
 export type Localized = { fr: string; en: string }
 
-export type BodyKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'kbo' | 'comet' | 'spacecraft' | 'satellite'
+export type BodyKind = 'star' | 'planet' | 'dwarf' | 'moon' | 'asteroid' | 'kbo' | 'comet' | 'spacecraft' | 'satellite' | 'lander'
 
 /** rôle d'un satellite artificiel */
 export type SatelliteRole = 'station' | 'telescope' | 'observation' | 'weather' | 'navigation'
+
+/** engin posé sur un astre (Mars) */
+export type LanderRole = 'rover' | 'lander' | 'helicopter'
 
 export type AePlanet = 'Mercury' | 'Venus' | 'Earth' | 'Mars' | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto'
 
@@ -19,6 +22,8 @@ export type EphemSource =
   /** Orbite képlérienne relative au parent ; `frame` : plan de référence → axes de la scène */
   | { type: 'kepler'; orbit: Orbit; frame: Matrix3 }
   | { type: 'spacecraft'; id: string }
+  /** Engin posé à la surface du parent `body` (position selon la date : voir astro/surface.ts) */
+  | { type: 'surface'; id: string; body: BodyDef }
 
 export type RotationSource =
   | { type: 'ae'; body: AePlanet | 'Sun' | 'Moon' }
@@ -152,10 +157,14 @@ export interface BodyDef {
   radiusEstimated?: boolean
   /** satellites artificiels : rôle et période de validité des éléments (JD) */
   role?: SatelliteRole
+  /** engins posés : rôle ; validFrom = arrivée sur le sol, validUntil inutilisé (l'engin y reste) */
+  landerRole?: LanderRole
   validFrom?: number
   validUntil?: number
   /** satellites artificiels en orbite (identifiants, pour la Terre) */
   artificial?: string[]
+  /** engins posés à la surface (identifiants, pour Mars) */
+  landed?: string[]
   /** sondes tracées dans l'échelle locale d'un astre (James Webb : la Terre) */
   anchor?: string
 }

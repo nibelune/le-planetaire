@@ -12,11 +12,18 @@ const MIN_PX: Record<string, (r: number) => number> = {
   comet: () => 1.0,
   spacecraft: () => 0,
   satellite: () => 0,
+  lander: () => 0,
 }
 const DEFAULT_MIN_PX = () => 1
 
 const _v = new Vector3()
 const _proj = new Vector3()
+const _nrm = new Vector3()
+const _toCam = new Vector3()
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
 
 /** Projection écran, distance caméra et rayon apparent (grossi au besoin) de chaque corps. */
 export function projectNodes(nodes: BodyNode[], camera: PerspectiveCamera, origin: Vector3, viewport: { w: number; h: number }): void {
@@ -41,5 +48,12 @@ export function projectNodes(nodes: BodyNode[], camera: PerspectiveCamera, origi
     n.sy = (-_proj.y * 0.5 + 0.5) * viewport.h
     n.sr = n.displayRadius * n.pxPerUnit
     n.depth = n.camDist
+    // engin posé : visible seulement du côté de l'astre tourné vers la caméra
+    if (n.def.kind === 'lander' && n.parent) {
+      _nrm.subVectors(n.display, n.parent.display)
+      _toCam.subVectors(camPos, _v)
+      const c = _nrm.dot(_toCam) / Math.max(1e-30, _nrm.length() * _toCam.length())
+      n.horizon = smoothstep(-0.01, 0.06, c)
+    }
   }
 }

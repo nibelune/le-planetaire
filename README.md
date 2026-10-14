@@ -12,7 +12,7 @@ npm run dev        # http://localhost:5173
 Les données et les textures sont déjà présentes dans le dépôt (`public/`, `src/data/generated/`). Pour les régénérer :
 
 ```bash
-npm run data       # éléments orbitaux JPL (satellites), SBDB (comètes, naines), Horizons (sondes), CelesTrak (satellites artificiels)
+npm run data       # éléments orbitaux JPL (satellites), SBDB (comètes, naines), Horizons (sondes), CelesTrak (satellites artificiels), trajets des rovers martiens (NASA)
 npm run assets     # cartes de surface (≈ 100 Mo), panorama de la Voie lactée, catalogue d'étoiles
 ```
 
@@ -42,6 +42,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - queues cométaires ionique et de poussières ;
   - **sondes en 3D à leur taille réelle** (×8 en échelle adaptée comme les systèmes planétaires), modèles procéduraux en matériaux physiques. Leur attitude suit la réalité : antenne vers la Terre, bouclier de Parker face au Soleil, rotation propre de Pioneer, Galileo et Juno, ailes solaires orientées. Huygens et la sonde de Galileo sont larguées à leur date. Le James Webb, bouclier face au Soleil, est tracé dans l'échelle de la Terre avec son orbite de halo autour de L2 ;
   - **satellites artificiels** : l'ISS, Tiangong, Hubble, Chandra, TESS, Terra, Landsat 9, Sentinel-2A, GOES-19, Meteosat-12, GPS III et Galileo, en modèles 3D à taille réelle, pointés vers la Terre ou fixes dans l'espace (télescopes), ailes tournées vers le Soleil. Autour d'eux, la caméra suit leur repère orbital : la Terre reste en dessous. Tous les satellites actifs forment un nuage, assombri dans l'ombre de la Terre et réparti en flottes reconnues par leur nom ou leur orbite : Starlink, OneWeb, Kuiper, Qianfan, Guowang, GPS, Galileo, GLONASS, BeiDou, Iridium, Globalstar, Planet, géostationnaires. Chaque flotte a sa couleur et s'affiche ou se masque depuis le menu Calques (double-clic : une flotte seule) ; les orbites des petites flottes, comme les six plans du GPS, se dessinent quand peu de satellites sont affichés.
+  - **engins posés sur Mars** : les atterrisseurs Mars 3, Viking 1 et 2, Mars Pathfinder, Phoenix et InSight, les rovers Sojourner, Spirit, Opportunity, Curiosity, Perseverance et Zhurong, et l'hélicoptère Ingenuity. Chacun apparaît à sa date d'arrivée, tourne avec la planète et reste grisé une fois sa mission terminée. Curiosity et Perseverance suivent leur trajet officiel (NASA, sol par sol), tracé à la surface jusqu'à la date affichée ; Spirit, Opportunity et Zhurong ont un tracé simplifié, et Ingenuity une position approchée. La fiche donne la position du jour, la distance parcourue et l'heure solaire locale du site ; vue de près, Mars est en carte 8k.
 - **Interface** bilingue FR/EN :
   - recherche et arborescence ;
   - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
@@ -94,6 +95,7 @@ Toutes les positions sont calculées en double précision côté CPU puis exprim
 - **NASA / JPL Solar System Dynamics** : éléments orbitaux moyens et paramètres physiques des satellites, circonstances de découverte, SBDB, Horizons.
 - **Astronomy Engine** (Don Cross, MIT).
 - **Yale Bright Star Catalog** (Hoffleit & Warren).
+- **NASA/JPL-Caltech, MMGIS** : trajets officiels de Curiosity et Perseverance (`public/data/rovers.json`, 91 Ko, écrit par `scripts/build-data.mjs`). Sites d'atterrissage des autres engins d'après les publications des missions ; ceux de Mars 3 et d'Ingenuity sont approchés.
 - **CelesTrak** (T. S. Kelso) : éléments orbitaux GP des satellites artificiels actifs.
 - **Voie lactée** : [NASA/Goddard Space Flight Center Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4851), *Deep Star Maps 2020*, d'après Gaia DR2 (ESA/Gaia/DPAC). Il s'agit du fond de ciel 8192 × 4096 en coordonnées galactiques, sans les étoiles brillantes, que l'application dessine d'après le Yale Bright Star Catalog. L'EXR linéaire est converti en sRGB par `scripts/nasa-milkyway.py` (Python + OpenCV + NumPy). Si cette source est indisponible, le script se rabat sur le panorama ESO / S. Brunier (eso0932a, CC BY 4.0, 6000 px), dont Vénus et Jupiter, photographiées lors de la prise de vue en 2008-2009, sont effacées (`scripts/clean-milkyway.py`, Python + Pillow + NumPy).
 - **Cartes de surface** :
