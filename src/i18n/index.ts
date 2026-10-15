@@ -228,6 +228,7 @@ const fr = {
     ['B · K', 'Ceinture d’astéroïdes · de Kuiper'],
     ['S', 'Satellites artificiels'],
     ['E', 'Échelle adaptée / réelle'],
+    ['P', 'Moniteur de performances (images/s, temps par image, mémoire, appels de dessin)'],
   ] as [string, string][],
   creditsTitle: 'Sources & crédits',
   creditsIntro:
@@ -465,6 +466,7 @@ const en: Dict = {
     ['B · K', 'Asteroid belt · Kuiper belt'],
     ['S', 'Artificial satellites'],
     ['E', 'Fitted / true scale'],
+    ['P', 'Performance monitor (frame rate, frame time, memory, draw calls)'],
   ],
   creditsTitle: 'Sources & credits',
   creditsIntro:

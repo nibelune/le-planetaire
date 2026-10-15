@@ -2,6 +2,7 @@ import './depth'
 import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect, SMAAEffect } from 'postprocessing'
 import { HalfFloatType, NoToneMapping, PMREMGenerator, Scene, SRGBColorSpace, Texture, Timer, Vector2, Vector3, WebGLRenderer, type Mesh, type ShaderMaterial } from 'three'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import type Stats from 'three/addons/libs/stats.module.js'
 import { AU_KM, J2000, KM_PER_UNIT } from '../astro/constants'
 import { SpacecraftTracks } from '../astro/spacecraft'
 import { setOfficialTracks } from '../astro/surface'
@@ -95,6 +96,9 @@ export class Engine {
   private lastClick = { t: -Infinity, x: 0, y: 0 }
   private disposed = false
   private ro?: ResizeObserver
+  /** moniteur de performances (images/s, temps par image, mémoire, appels de dessin, triangles), chargé à la demande */
+  private stats: { monitor: Stats; calls: Stats.Panel; tris: Stats.Panel } | null = null
+  private statsOn = false
 
   constructor(
     private canvasHost: HTMLElement,
@@ -502,7 +506,40 @@ export class Engine {
     if (this.disposed) return
     this.raf = requestAnimationFrame(this.loop)
     this.realClock.update()
+    const st = this.statsOn ? this.stats : null
+    if (st) {
+      st.monitor.begin()
+      // compteurs du rendu cumulés sur toute l'image (passes de post-traitement comprises)
+      this.renderer.info.reset()
+    }
     this.frame(Math.min(0.1, this.realClock.getDelta()))
+    if (st) {
+      st.calls.update(this.renderer.info.render.calls, 2000)
+      st.tris.update(this.renderer.info.render.triangles / 1000, 3000)
+      st.monitor.end()
+    }
+  }
+
+  /** Affiche ou masque le moniteur de performances de three.js (chargé à la première demande). */
+  async setStats(on: boolean): Promise<void> {
+    this.statsOn = on
+    // le rendu remet ses compteurs à zéro à chaque passe ; le moniteur les cumule sur l'image
+    this.renderer.info.autoReset = !on
+    if (on && !this.stats) {
+      const { default: StatsCtor } = await import('three/addons/libs/stats.module.js')
+      if (this.stats || this.disposed) return
+      const monitor = new StatsCtor()
+      const calls = monitor.addPanel(new StatsCtor.Panel('CALLS', '#fc6', '#210'))
+      const tris = monitor.addPanel(new StatsCtor.Panel('KTRI', '#9cf', '#012'))
+      // tous les panneaux côte à côte, au lieu d'un seul à faire défiler d'un clic
+      monitor.dom.className = 'stats-monitor'
+      monitor.dom.removeAttribute('style')
+      monitor.dom.setAttribute('data-ui-block', '')
+      for (const c of monitor.dom.children) (c as HTMLElement).style.display = 'block'
+      document.body.appendChild(monitor.dom)
+      this.stats = { monitor, calls, tris }
+    }
+    if (this.stats) this.stats.monitor.dom.hidden = !this.statsOn
   }
 
   /** Avance la simulation de n images (débogage / captures). */
@@ -570,6 +607,7 @@ export class Engine {
     this.disposed = true
     cancelAnimationFrame(this.raf)
     this.ro?.disconnect()
+    this.stats?.monitor.dom.remove()
     // ressources GPU de la scène (géométries, matériaux et leurs textures), puis le magasin de textures
     this.scene.traverse((o) => {
       const mesh = o as Mesh

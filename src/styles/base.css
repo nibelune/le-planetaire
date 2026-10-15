@@ -321,3 +321,23 @@ input {
 .reticle.hover::after {
   display: none;
 }
+
+/* moniteur de performances de three.js (touche P) : sous le titre, transparent aux clics */
+.stats-monitor {
+  position: fixed;
+  left: var(--gutter);
+  top: 76px;
+  display: flex;
+  gap: 2px;
+  opacity: 0.85;
+  pointer-events: none;
+  z-index: 40;
+}
+.stats-monitor[hidden] {
+  display: none;
+}
+@media (max-width: 720px) {
+  .stats-monitor {
+    top: 124px;
+  }
+}

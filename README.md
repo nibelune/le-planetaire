@@ -73,6 +73,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
 | `B` `K` | Ceinture d'astéroïdes, ceinture de Kuiper |
 | `S` | Satellites artificiels |
 | `E` | Échelle adaptée / réelle |
+| `P` | Moniteur de performances de three.js : images/s, temps par image (ms), mémoire (Chrome), appels de dessin, milliers de triangles. Affiché d'emblée avec `npm run dev` |
 
 ## Architecture
 

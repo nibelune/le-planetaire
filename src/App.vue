@@ -51,6 +51,7 @@ onMounted(async () => {
   if (import.meta.env.DEV) (window as unknown as { engine: Engine }).engine = e
   e.lang = app.lang
   e.setLayers(app.layers)
+  if (app.ui.stats) e.setStats(true)
   await e.init()
   e.clock.speedIndex = app.speedIndex
   app.jd = e.clock.jd
@@ -142,6 +143,10 @@ watch(
   (q) => engineRef.value?.setQuality(q),
 )
 watch(
+  () => app.ui.stats,
+  (on) => engineRef.value?.setStats(on),
+)
+watch(
   () => app.milkyWay,
   (v) => engineRef.value?.setMilkyWay(v),
 )
@@ -221,6 +226,7 @@ function onKey(ev: KeyboardEvent) {
   else if (k === 't' || k === 'T') app.layers.trails = !app.layers.trails
   else if (k === 'l' || k === 'L') app.layers.labels = !app.layers.labels
   else if (k === 'c' || k === 'C') app.layers.constellations = !app.layers.constellations
+  else if (k === 'p' || k === 'P') app.ui.stats = !app.ui.stats
   else if (k === 'i' || k === 'I') {
     if (app.selectedId) app.ui.infoOpen = !app.ui.infoOpen
   }

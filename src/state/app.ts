@@ -62,6 +62,8 @@ export const app = reactive({
     helpOpen: false,
     creditsOpen: false,
     searchFocus: 0,
+    /** moniteur de performances de three.js (touche P) : affiché d'emblée en développement */
+    stats: import.meta.env.DEV,
   },
 })
 
