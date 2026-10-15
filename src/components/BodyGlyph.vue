@@ -1,95 +1,117 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { BODY_BY_ID } from '../data/catalog'
-import type { BodyDef } from '../data/types'
+import type { BodyDef, ProceduralPreset } from '../data/types'
 import { tr } from '../i18n'
-import { app } from '../state/app'
+import { app, engineRef } from '../state/app'
 
 const props = defineProps<{ def: BodyDef }>()
 
-/** Référence de taille : la Terre, la Lune pour les petits corps, Jupiter pour le Soleil. */
+/** Référence de taille : la Terre, la Lune pour la Terre elle-même et pour les petits corps. */
 const ref = computed(() => {
   const r = props.def.radiusKm
   if (props.def.id === 'earth') return BODY_BY_ID.get('moon')!
-  if (props.def.kind === 'star') return BODY_BY_ID.get('earth')!
-  if (r < 400) return BODY_BY_ID.get('moon')!
+  if (props.def.kind !== 'star' && r < 400) return BODY_BY_ID.get('moon')!
   return BODY_BY_ID.get('earth')!
 })
 
-const geom = computed(() => {
-  const W = 260
-  const H = 92
+/** Teintes des surfaces procédurales (celles du rendu 3D, éclaircies pour un disque vu de face). */
+const PROC_COLOR: Record<ProceduralPreset, string> = {
+  rock: '#8a847d',
+  'rock-dark': '#4d4845',
+  'rock-red': '#9a6a52',
+  ice: '#dde0e3',
+  'ice-dirty': '#aaa7a1',
+  sponge: '#b9ac98',
+  nucleus: '#423e3b',
+}
+
+/**
+ * Aspect d'un disque : sa carte de surface (un hémisphère ; la vignette s'affiche en attendant la carte 2k),
+ * sinon la teinte de sa surface procédurale.
+ */
+function look(d: BodyDef): Record<string, string> {
+  const entry = d.surface.map ? engineRef.value?.store.manifest[d.surface.map] : undefined
+  const urls = [entry?.lo, entry?.thumb].filter(Boolean).map((u) => `url(${import.meta.env.BASE_URL}${u})`)
+  if (urls.length) return { backgroundImage: urls.join(', ') }
+  let c = PROC_COLOR[d.surface.procedural ?? 'rock']
+  const t = d.surface.tint
+  if (t) c = `color-mix(in srgb, ${c} 45%, rgb(${t.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')}))`
+  return { backgroundColor: c }
+}
+
+/** Diamètre de chaque disque, en fraction du côté du carré : le plus grand en occupe 78 %, l'autre à l'échelle. */
+const FILL = 0.78
+const pair = computed(() => {
   const a = props.def.radiusKm
   const b = ref.value.radiusKm
-  const max = Math.max(a, b)
-  const scale = (H / 2 - 4) / max
-  let ra = Math.max(a * scale, 0.8)
-  let rb = Math.max(b * scale, 0.8)
-  // le Soleil déborde du cadre : on n'en montre qu'un arc
-  const sunMode = props.def.kind === 'star'
-  if (sunMode) {
-    ra = 900
-    rb = Math.max(900 * (b / a), 0.9)
-  }
-  return { W, H, ra, rb, sunMode }
+  const max = Math.max(a, b, 1e-9)
+  return [props.def, ref.value].map((d, i) => ({ def: d, style: { width: `${(FILL * (i ? b : a) * 100) / max}%`, ...look(d) } }))
 })
 </script>
 
 <template>
-  <figure class="glyph">
-    <svg :viewBox="`0 0 ${geom.W} ${geom.H}`" role="img" :aria-label="tr.scaleCompare(ref.name[app.lang])">
-      <defs>
-        <radialGradient :id="`g-${def.id}`" cx="35%" cy="35%" r="75%">
-          <stop offset="0%" :stop-color="def.color" stop-opacity="1" />
-          <stop offset="70%" :stop-color="def.color" stop-opacity="0.75" />
-          <stop offset="100%" stop-color="#000" stop-opacity="0.6" />
-        </radialGradient>
-      </defs>
-      <line x1="0" :y1="geom.H - 1" :x2="geom.W" :y2="geom.H - 1" class="base" />
-      <template v-if="geom.sunMode">
-        <circle :cx="-geom.ra + 120" :cy="geom.H / 2" :r="geom.ra" :fill="`url(#g-${def.id})`" />
-        <circle :cx="200" :cy="geom.H / 2" :r="geom.rb" fill="#7fb0e0" />
-        <text x="200" :y="geom.H / 2 - 8" class="lbl">{{ ref.name[app.lang] }}</text>
-      </template>
-      <template v-else>
-        <circle :cx="geom.W / 2 - geom.ra - 14" :cy="geom.H - 1 - geom.ra" :r="geom.ra" :fill="`url(#g-${def.id})`" />
-        <circle :cx="geom.W / 2 + geom.rb + 14" :cy="geom.H - 1 - geom.rb" :r="geom.rb" class="ref" :style="{ fill: ref.color }" />
-        <text :x="geom.W / 2 + geom.rb + 14" :y="geom.H - 1 - 2 * geom.rb - 6" class="lbl">{{ ref.name[app.lang] }}</text>
-      </template>
-    </svg>
-    <figcaption>{{ tr.scaleCompare(ref.name[app.lang]) }}</figcaption>
+  <figure class="compare" role="img" :aria-label="tr.scaleCompare(ref.name[app.lang])">
+    <div v-for="p in pair" :key="p.def.id" class="cell">
+      <div class="box">
+        <!-- un corps bien plus petit que l'autre reste visible : un point de quelques pixels -->
+        <span class="ball" :class="{ star: p.def.kind === 'star' }" :style="p.style" />
+      </div>
+      <div class="name">{{ p.def.name[app.lang] }}</div>
+    </div>
   </figure>
 </template>
 
 <style scoped>
-.glyph {
+.compare {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
   margin: 0;
 }
-svg {
-  width: 100%;
-  height: auto;
-  display: block;
-  overflow: visible;
+.box {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
 }
-.base {
-  stroke: var(--hairline-strong);
-  stroke-width: 0.6;
+.ball {
+  position: relative;
+  min-width: 3px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  /* un hémisphère de la carte équirectangulaire */
+  background-size: 200% 100%;
+  background-position: center;
 }
-.ref {
-  opacity: 0.55;
+/* éclairé d'en haut à gauche, assombri vers le limbe */
+.ball::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.16), transparent 42%),
+    radial-gradient(circle at 40% 36%, transparent 48%, rgba(0, 0, 0, 0.62) 100%);
 }
-.lbl {
-  fill: var(--text-3);
-  font-size: 8px;
+/* le Soleil brille de lui-même : simple assombrissement centre-bord, et un halo */
+.ball.star {
+  box-shadow: 0 0 22px rgba(255, 190, 110, 0.35);
+}
+.ball.star::after {
+  background: radial-gradient(circle, transparent 55%, rgba(120, 40, 0, 0.35) 100%);
+}
+.name {
+  margin-top: 8px;
+  text-align: center;
+  font-size: 10.5px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  text-anchor: middle;
-}
-figcaption {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--text-4);
-  margin-top: 6px;
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 </style>

@@ -284,8 +284,8 @@ function goParent() {
       </header>
 
       <div class="scroll content">
-        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander' && def.kind !== 'region'" :def="def" />
         <p v-if="desc" class="desc display">{{ desc }}</p>
+        <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander' && def.kind !== 'region'" class="size" :def="def" />
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
         <button v-if="passage" class="travel" @click="goPassage">
           <Icon name="calendar" :size="15" />{{ passage.past ? tr.cometGo(passage.date) : tr.cometGoNext(passage.date) }}
@@ -424,8 +424,12 @@ header {
   font-size: 14.5px;
   line-height: 1.62;
   color: var(--text-2);
-  margin: 16px 0 18px;
+  margin: 0 0 18px;
   font-weight: 400;
+}
+/* comparaison de taille, après le texte */
+.size {
+  margin-bottom: 18px;
 }
 /* lettrine sur deux lignes : sommet aligné sur les capitales de la première ligne,
    base sur la ligne de base de la seconde */
