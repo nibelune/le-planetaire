@@ -216,8 +216,8 @@ const fr = {
   helpRows: [
     ['Glisser', 'Tourner autour du corps céleste'],
     ['Molette / pincer', 'Zoomer'],
-    ['Clic', 'Sélectionner (le corps, son nom ou son orbite)'],
-    ['Double-clic', 'Voyager vers le corps céleste'],
+    ['Clic', 'Sélectionner et centrer (le corps, son nom ou son orbite)'],
+    ['Double-clic', 'Cadrer le corps céleste de près'],
     ['Espace', 'Lecture / pause'],
     ['← →', 'Ralentir / accélérer le temps'],
     ['N', 'Revenir à la date actuelle'],
@@ -456,8 +456,8 @@ const en: Dict = {
   helpRows: [
     ['Drag', 'Orbit around the body'],
     ['Wheel / pinch', 'Zoom'],
-    ['Click', 'Select (the body, its name or its orbit)'],
-    ['Double-click', 'Travel to the body'],
+    ['Click', 'Select and centre (the body, its name or its orbit)'],
+    ['Double-click', 'Frame the body close up'],
     ['Space', 'Play / pause'],
     ['← →', 'Slow down / speed up time'],
     ['N', 'Back to the present'],

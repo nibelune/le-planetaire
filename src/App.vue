@@ -209,7 +209,7 @@ function onKey(ev: KeyboardEvent) {
   } else if (k === 'Escape') {
     if (app.ui.helpOpen || app.ui.creditsOpen || app.ui.layersOpen) {
       app.ui.helpOpen = app.ui.creditsOpen = app.ui.layersOpen = false
-    } else if (app.selectedId && app.selectedId !== app.focusId) e.select(null)
+    } else if (app.selectedId) e.select(null)
     else e.overview()
   } else if (k === '/') {
     app.ui.searchFocus++

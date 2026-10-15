@@ -57,7 +57,8 @@ Autres commandes : `npm run build` (vérification de types + build de production
 | Touche | Action |
 | --- | --- |
 | Glisser / molette | Tourner / zoomer |
-| Clic / double-clic (astre, nom ou orbite) | Sélectionner / voyager vers l'astre |
+| Clic (astre, nom ou orbite) | Sélectionner et centrer : l'astre vient au centre de l'image et devient le centre des rotations et du zoom |
+| Double-clic | Cadrer l'astre de près |
 | `Espace` | Lecture / pause |
 | `←` `→` | Ralentir / accélérer le temps |
 | `R` · `N` | Inverser le temps · revenir au présent |

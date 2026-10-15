@@ -247,7 +247,11 @@ export class Engine {
       const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY)
       if (moved > 5 || performance.now() - this.pointer.downT > 400) return
       const r = el.getBoundingClientRect()
-      this.select(this.pickId(e.clientX - r.left, e.clientY - r.top))
+      const id = this.pickId(e.clientX - r.left, e.clientY - r.top)
+      this.select(id)
+      // le corps sélectionné devient le centre des rotations et du zoom, et vient au centre de l'image
+      const n = id ? this.universe.node(id) : undefined
+      if (n?.valid) this.rig.pivotTo(n, this.scale)
     })
     el.addEventListener('dblclick', (e) => {
       const r = el.getBoundingClientRect()

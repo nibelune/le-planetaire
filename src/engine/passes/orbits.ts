@@ -97,7 +97,10 @@ export class OrbitPass {
       yarn.line.position.copy(parent.display).sub(origin)
       // l'écheveau n'apparaît que lorsque la caméra embrasse le système entier
       const camToParent = _v.copy(parent.display).sub(origin).distanceTo(camPos)
-      yarn.line.uniforms.uOpacity.value = 0.035 * smoothstep(0.25, 1.1, camToParent / yarn.radius) * weight
+      // … et seulement s'il est assez grand à l'écran (système actif vu de loin, après la simple sélection
+      // d'une de ses lunes : il ferait une tache)
+      const onScreen = smoothstep(40, 160, yarn.radius * parent.pxPerUnit)
+      yarn.line.uniforms.uOpacity.value = 0.035 * smoothstep(0.25, 1.1, camToParent / yarn.radius) * weight * onScreen
       yarn.line.uniforms.uWidth.value = 0.8 * pixelRatio
       if (yarn.version === scale.version && Math.abs(jd - yarn.jd) < 20) continue
       yarn.version = scale.version

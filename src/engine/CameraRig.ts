@@ -29,8 +29,29 @@ interface Flight {
   onArrive?: () => void
 }
 
+/**
+ * Recentrage sur un corps sélectionné : l'origine (centre des rotations et du zoom) glisse jusqu'à lui et la
+ * caméra la suit en bloc — même angle de vue, même distance, sauf si elle était trop près (elle recule alors
+ * jusqu'à une distance minimale) : le corps vient au centre de l'image.
+ */
+interface Pivot {
+  from: BodyNode
+  to: BodyNode
+  t: number
+  /** origine de départ, relative au corps de départ (un recentrage peut en interrompre un autre) */
+  fromOffset: Vector3
+  /** direction de la caméra (relative à l'origine), distances de départ et d'arrivée */
+  dir: Vector3
+  d0: number
+  d1: number
+}
+const PIVOT_S = 0.9
+/** Distance minimale au corps recentré, en distances de cadrage (le globe occupe alors ≈ 40 % de la hauteur). */
+const PIVOT_MIN_FRAMINGS = 1.5
+
 const _a = new Vector3()
 const _b = new Vector3()
+const _p0 = new Vector3()
 const _dir = new Vector3()
 const _q = new Quaternion()
 const _qi = new Quaternion()
@@ -86,7 +107,45 @@ export class CameraRig {
   }
 
   get flying(): boolean {
-    return !!this.flight
+    return !!this.flight || !!this.pivot
+  }
+
+  private pivot: Pivot | null = null
+
+  /**
+   * Corps sélectionné : il devient le centre des rotations et du zoom. La caméra se déplace en bloc, sans
+   * s'approcher ni tourner, pour l'amener au centre de l'image (le double-clic, lui, le cadre de près) ;
+   * zoomée de près sur un autre corps, elle recule pour ne pas se retrouver collée à celui-ci.
+   */
+  pivotTo(target: BodyNode, scale: ScaleModel): void {
+    if (this.flight || target === this.focus) return
+    this.settlePivot()
+    const from = this.focus
+    const d0 = Math.max(this.camera.position.length(), 1e-12)
+    const d1 = Math.max(d0, this.framingDistance(target, scale) * PIVOT_MIN_FRAMINGS)
+    this.pivot = {
+      from,
+      to: target,
+      t: 0,
+      fromOffset: this.origin.clone().sub(from.display),
+      dir: this.camera.position.clone().divideScalar(d0),
+      d0,
+      d1,
+    }
+    this.controls.enabled = false
+    this.focus = target
+    this.onFocusChange?.(target)
+  }
+
+  /** Termine sur-le-champ un changement de pivot en cours : la caméra garde sa place, relative au nouveau pivot. */
+  private settlePivot(): void {
+    const p = this.pivot
+    if (!p) return
+    this.camera.position.add(this.origin).sub(p.to.display)
+    this.origin.copy(p.to.display)
+    this.pivot = null
+    this.controls.enabled = true
+    this.controls.target.set(0, 0, 0)
   }
 
   setViewport(w: number, h: number): void {
@@ -145,9 +204,10 @@ export class CameraRig {
     if (d.kind === 'lander') return scale.radius(LANDER_VIEW_KM) * Math.sqrt(portrait)
     // comète active : chevelure et queues ; éteinte (loin du Soleil) : cadrée sur son noyau, comme un astéroïde
     if (d.kind === 'comet' && cometActivity(d.activity ?? 1, n.helio.length() / AU_KM) >= COMET_WEAK) return Math.max(scale.radius(3e6), n.baseRadius * 40)
-    const ringOuter = d.rings ? d.rings.outer : 0
-    const extent = Math.max(n.baseRadius * (n.view?.eqFactor ?? 1), ringOuter ? scale.radius(Math.min(ringOuter, (d.radiusKm || 1) * 2.4)) : 0)
-    return extent * (d.kind === 'planet' ? 3.6 : 3.4) * Math.sqrt(portrait)
+    // globe entouré d'espace (il occupe environ 60 % de la hauteur) ; anneaux en entier, avec un peu de marge
+    const globe = n.baseRadius * (n.view?.eqFactor ?? 1)
+    const rings = d.rings ? scale.radius(Math.min(d.rings.outer, (d.radiusKm || 1) * 2.4)) : 0
+    return Math.max(globe * (d.kind === 'planet' ? 4.8 : 4.5), rings * 3.6) * Math.sqrt(portrait)
   }
 
   /** Direction d'arrivée : vue de trois quarts, côté éclairé. */
@@ -202,6 +262,7 @@ export class CameraRig {
   }
 
   flyTo(target: BodyNode, sun: BodyNode, scale: ScaleModel, opts: { distance?: number; duration?: number; onArrive?: () => void } = {}): void {
+    this.settlePivot()
     const from = this.flight ? this.flight.to : this.focus
     if (this.flight) this.finishFlight(false)
     const d0 = this.camera.position.length()
@@ -262,7 +323,9 @@ export class CameraRig {
 
     // caméra embarquée : autour d'un satellite, elle tourne avec son repère orbital ;
     // au-dessus d'un engin posé, avec l'astre (le site reste sous les yeux pendant que la planète tourne)
-    const frameQ = this.focus.sat?.orbitQ ?? (this.focus.def.kind === 'lander' ? this.focus.parent?.quat : undefined)
+    // (seulement de près ou en vol vers lui : visé de loin, un satellite ferait tournoyer la vue au rythme de son orbite)
+    const near = !!this.flight || this.camera.position.length() < this.framingDistance(this.focus, scale) * 6
+    const frameQ = near ? (this.focus.sat?.orbitQ ?? (this.focus.def.kind === 'lander' ? this.focus.parent?.quat : undefined)) : undefined
     if (frameQ) {
       if (this.satFrame?.id === this.focus.id) {
         _q.copy(frameQ).multiply(_qi.copy(this.satFrame.q).invert())
@@ -273,7 +336,21 @@ export class CameraRig {
     } else this.satFrame = null
 
     const f = this.flight
-    if (f) {
+    const pv = this.pivot
+    if (pv) {
+      pv.t = Math.min(1, pv.t + dt / PIVOT_S)
+      const s = pv.t * pv.t * (3 - 2 * pv.t)
+      // origine : du point de départ au corps choisi ; la caméra, placée relativement à l'origine, la suit en bloc
+      // (en reculant au besoin, distance interpolée en échelle logarithmique)
+      this.origin.copy(_p0.copy(pv.from.display).add(pv.fromOffset)).lerp(pv.to.display, s)
+      if (pv.d1 !== pv.d0) this.camera.position.copy(pv.dir).multiplyScalar(Math.exp(Math.log(pv.d0) + (Math.log(pv.d1) - Math.log(pv.d0)) * s))
+      if (pv.t >= 1) {
+        this.pivot = null
+        this.origin.copy(pv.to.display)
+        this.controls.enabled = true
+        this.controls.target.set(0, 0, 0)
+      }
+    } else if (f) {
       f.t = Math.min(1, f.t + dt / f.duration)
       const s = easeInOut(f.t)
       // origine : interpolation entre deux corps en mouvement
@@ -309,7 +386,7 @@ export class CameraRig {
     this.controls.minDistance = Math.max(1e-7, minR)
     // assez loin pour embrasser l'héliosphère entière, queue comprise
     this.controls.maxDistance = scale.helioDistance(12000 * AU_KM)
-    if (!this.flight) this.controls.update(dt)
+    if (!this.flight && !this.pivot) this.controls.update(dt)
     // au-dessus d'un engin posé, la caméra ne passe jamais sous la surface de l'astre
     const ground = kind === 'lander' ? this.focus.parent : null
     if (ground && !this.flight) {

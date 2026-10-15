@@ -32,7 +32,9 @@ export function computeVisibility(
       const boosted = p.displayRadius > p.baseRadius * 1.05
       f *= boosted ? smoothstep(parentPx * 1.15 + minSep * 0.5, parentPx * 1.15 + minSep, sep) : smoothstep(minSep * 0.5, minSep, sep + (n.depth < p.depth ? parentPx : 0))
       f *= d.kind === 'satellite' ? layers.satellites : layers.moons
-      if (d.kind === 'moon' && !d.major) f *= systemWeight(p.id) * layers.minorMoons
+      // petites lunes : système actif, et planète assez grande à l'écran (sinon un semis de points autour d'elle,
+      // par exemple après la simple sélection d'une de ses lunes en vue d'ensemble)
+      if (d.kind === 'moon' && !d.major) f *= systemWeight(p.id) * layers.minorMoons * smoothstep(5, 18, parentPx)
       if (p.def.kind === 'dwarf') f *= layers.dwarfs
     } else if (d.kind === 'dwarf' || d.kind === 'kbo' || d.kind === 'asteroid') {
       f *= layers.dwarfs
