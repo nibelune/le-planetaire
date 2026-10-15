@@ -10,12 +10,13 @@ import { SimClock } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
 import type { Lang, Localized } from '../data/types'
 import { Belts } from '../objects/Belts'
+import { Constellations } from '../objects/Constellations'
 import { Heliosphere } from '../objects/Heliosphere'
 import { SatelliteSwarm } from '../objects/SatelliteSwarm'
 import { lineResolution } from '../objects/FatLine'
 import { Starfield } from '../objects/Starfield'
 import { CameraRig } from './CameraRig'
-import { LabelLayer } from './LabelLayer'
+import { LabelLayer, type RegionLabel } from './LabelLayer'
 import { rulerTicks, type RulerTick } from './scaleRuler'
 import { ScaleModel } from './ScaleModel'
 import { TextureStore } from './textures'
@@ -40,7 +41,7 @@ export interface EngineEvents {
 }
 
 /** Échecs de chargement signalés à l'interface. */
-export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest' | 'rovers'
+export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest' | 'rovers' | 'constellations'
 
 export type Quality = 'high' | 'medium'
 
@@ -68,10 +69,11 @@ export class Engine {
   starfield!: Starfield
   belts!: Belts
   heliosphere!: Heliosphere
+  readonly constellations = new Constellations()
   labels!: LabelLayer
-  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: true, kuiper: true, comets: true, spacecraft: true, dwarfs: true, satellites: true, satcloud: true, landers: true, heliosphere: true }
+  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: false, kuiper: false, comets: true, spacecraft: false, dwarfs: true, satellites: true, satcloud: true, landers: true, heliosphere: false, constellations: false, starNames: false }
   /** avancement linéaire de chaque fondu de calque, et poids adoucis qui en découlent */
-  private layerProgress = Object.fromEntries(Object.keys(this.layers).map((k) => [k, 1])) as LayerWeights
+  private layerProgress = Object.fromEntries(Object.entries(this.layers).map(([k, on]) => [k, on ? 1 : 0])) as LayerWeights
   private layerWeights = { ...this.layerProgress }
   lang: Lang = 'fr'
   private fleets: Record<string, boolean> = {}
@@ -138,6 +140,7 @@ export class Engine {
     for (const b of this.belts.all) this.scene.add(b)
     this.heliosphere = new Heliosphere()
     this.scene.add(this.heliosphere.group)
+    this.scene.add(this.constellations.group)
     this.rig = new CameraRig(this.renderer.domElement, this.universe.sunNode)
     this.rig.setInsets(...this.insets)
     this.rig.onFocusChange = (n) => {
@@ -201,6 +204,26 @@ export class Engine {
     this.resolution.set(w * pr, h * pr)
     lineResolution.set(w * pr, h * pr)
   }
+
+  /** Noms des régions : frontières de l'héliosphère (cliquables), puis constellations (sur le ciel). */
+  private regionLabels(constellations: number): RegionLabel[] {
+    const out: RegionLabel[] = this.heliosphere.labels.map((l) => ({
+      key: l.kind,
+      text: BODY_BY_ID.get(l.kind)?.name[this.lang] ?? l.kind,
+      pos: l.pos,
+      opacity: l.opacity,
+    }))
+    if (constellations > 0.003) {
+      const cam = this.rig.camera.position
+      for (const c of this.constellations.labels) {
+        const pos = (this.constellationPos.get(c.id) ?? this.constellationPos.set(c.id, new Vector3()).get(c.id))!
+        this.constellations.labelPosition(c, cam, pos)
+        out.push({ key: c.id, text: c.name[this.lang], pos, opacity: constellations, className: 'constellation', clickable: false, sky: true })
+      }
+    }
+    return out
+  }
+  private constellationPos = new Map<string, Vector3>()
 
   // ------------------------------------------------------------------------------ entrées
   private setupInput(): void {
@@ -312,6 +335,12 @@ export class Engine {
     this.loadTracks()
     this.loadSwarm()
     this.loadRovers()
+    this.loadConstellations()
+  }
+
+  private loadConstellations(): void {
+    if (this.constellations.loaded) return
+    this.constellations.load(this.base).catch((e) => this.notice('constellations', e))
   }
 
   /** Trajets officiels de Curiosity et Perseverance (avant leur arrivée : site d'atterrissage). */
@@ -357,6 +386,7 @@ export class Engine {
     if (kind === 'tracks') this.loadTracks()
     else if (kind === 'satellites') this.loadSwarm()
     else if (kind === 'rovers') this.loadRovers()
+    else if (kind === 'constellations') this.loadConstellations()
     else if (kind === 'stars') this.loadStars()
   }
 
@@ -383,6 +413,10 @@ export class Engine {
 
   setLayers(l: Partial<Layers>): void {
     Object.assign(this.layers, l)
+    // avant la première image, l'état est pris tel quel : pas de fondu au démarrage
+    if (this.time === 0) {
+      for (const k of Object.keys(l) as (keyof Layers)[]) this.layerProgress[k] = this.layerWeights[k] = this.layers[k] ? 1 : 0
+    }
   }
 
   /** Flottes du nuage de satellites affichées (absent = affichée). */
@@ -490,6 +524,7 @@ export class Engine {
     this.belts.update(jd - J2000, this.scale.params.A, this.scale.params.p, _sunOffset, pr, w.belts, w.kuiper)
     this.heliosphere.update(_sunOffset, this.rig.camera.position, this.scale.params.A, this.scale.params.p, this.scale.version, w.heliosphere, { selected: u.selectedId, hovered: u.hoveredId }, dt)
     this.starfield.update((this.rig.camera.fov * Math.PI) / 180, pr)
+    this.constellations.update(this.rig.camera.position, w.constellations, pr)
 
     if (this.pointer.inside && !this.rig.flying) this.setHover(this.pickId(this.pointer.x, this.pointer.y))
     this.labels.update(
@@ -497,11 +532,11 @@ export class Engine {
       this.lang,
       this.layers.labels,
       { selected: u.selectedId, hovered: u.hoveredId, focus: u.focusId },
-      this.layers.labels ? this.starfield.names : [],
+      this.layers.starNames ? this.starfield.names : [],
       this.rig.camera,
       this.viewport,
       (x, y) => u.skyOcclusion(x, y),
-      this.heliosphere.labels.map((l) => ({ key: l.kind, text: BODY_BY_ID.get(l.kind)?.name[this.lang] ?? l.kind, pos: l.pos, opacity: l.opacity })),
+      this.regionLabels(w.constellations),
     )
 
     this.composer.render(dt)

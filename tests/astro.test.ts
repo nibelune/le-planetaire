@@ -315,7 +315,7 @@ describe('Étapes de rendu (sans WebGL)', () => {
     Object.assign(earth, { pxPerUnit: 100, displayRadius: 0.1, baseRadius: 0.05 }) // grossie : 10 px
     earth.display.set(0, 0, 0)
     moon.display.set(0.05, 0, 0) // 5 px du centre : noyée dans le disque
-    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1, landers: 1, heliosphere: 1 }
+    const all = { orbits: 1, trails: 1, labels: 1, moons: 1, minorMoons: 1, belts: 1, kuiper: 1, comets: 1, spacecraft: 1, dwarfs: 1, satellites: 1, satcloud: 1, landers: 1, heliosphere: 1, constellations: 1, starNames: 1 }
     computeVisibility([earth, moon], all, { focusId: 'sun', selectedId: null }, () => 0)
     expect(moon.fade).toBe(0)
     moon.display.set(1, 0, 0) // bien séparée
@@ -418,5 +418,49 @@ describe('Héliosphère', () => {
     expect(ts.nose).toBeLessThan(95)
     expect(hp.nose).toBeGreaterThan(100)
     expect(hp.nose).toBeLessThan(125)
+  })
+})
+
+describe('Constellations', () => {
+  it('figures complètes, segments plausibles', async () => {
+    const fs = await import('node:fs')
+    const { FIGURES } = await import('../scripts/constellations.mjs')
+    const figures = JSON.parse(fs.readFileSync(new URL('../public/data/constellations.json', import.meta.url), 'utf8')) as {
+      id: string
+      lines: [number, number][][]
+    }[]
+    expect(figures.length).toBe(FIGURES.length)
+    for (const f of figures) {
+      const def = FIGURES.find((d: { id: string }) => d.id === f.id)!
+      // aucune étoile perdue : chaque ligne garde tous ses points
+      expect(f.lines.map((l) => l.length)).toEqual(def.lines.map((l: string[]) => l.length))
+      for (const l of f.lines) {
+        for (let k = 0; k + 1 < l.length; k++) {
+          const [[r1, d1], [r2, d2]] = [l[k], l[k + 1]]
+          const c = Math.sin(d1) * Math.sin(d2) + Math.cos(d1) * Math.cos(d2) * Math.cos(r1 - r2)
+          const deg = (Math.acos(Math.min(1, c)) * 180) / Math.PI
+          expect(deg).toBeGreaterThan(0.5)
+          expect(deg).toBeLessThan(20)
+        }
+      }
+    }
+  })
+})
+
+describe('Calques d’un corps sélectionné', () => {
+  it('chaque type de corps rallume son calque', async () => {
+    const { layersFor } = await import('../src/ui/layersFor')
+    const of = (id: string) => layersFor(BODY_BY_ID.get(id)!)
+    expect(of('earth')).toEqual([])
+    expect(of('voyager1')).toEqual(['spacecraft'])
+    expect(of('iss')).toEqual(['satellites'])
+    expect(of('curiosity')).toEqual(['landers'])
+    expect(of('heliopause')).toEqual(['heliosphere'])
+    expect(of('halley')).toEqual(['comets'])
+    expect(of('pluto')).toEqual(['dwarfs'])
+    expect(of('moon')).toEqual(['moons'])
+    expect(of('charon')).toEqual(['moons', 'dwarfs'])
+    const minor = CATALOG.find((d) => d.kind === 'moon' && !d.major && d.parent === 'jupiter')!
+    expect(of(minor.id)).toEqual(['moons', 'minorMoons'])
   })
 })

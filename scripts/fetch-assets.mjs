@@ -4,12 +4,14 @@
 //   public/textures/hi/<id>.jpg     version « hi » (4096–8192 px), chargée à la demande au focus
 //   public/textures/manifest.json   ce qui est disponible + crédits (lu par l'application)
 //   public/data/stars.json          Yale Bright Star Catalog compacté
+//   public/data/constellations.json figures des principales constellations (scripts/constellations.mjs)
 // Idempotent : un fichier présent n'est pas re-téléchargé (sauf --refresh).
 // Toute source en échec est ignorée : le corps sera rendu en procédural.
 import fs from 'node:fs'
 import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { writeConstellations } from './constellations.mjs'
 import { makeThumbs } from './make-thumbs.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -217,6 +219,8 @@ try {
   }
   fs.writeFileSync(path.join(ROOT, 'public/data/stars.json'), JSON.stringify({ stars: data, names }))
   console.log(`✓ étoiles : ${data.length}`)
+  // figures des constellations, tracées entre ces étoiles
+  writeConstellations(ROOT, stars)
 } catch (e) {
   console.warn(`✗ étoiles : ${e.message}`)
 }

@@ -22,13 +22,19 @@ interface LabelEl {
   w: number
 }
 
-/** Nom d'une région de l'espace (frontières de l'héliosphère), à une position de la scène. */
+/** Nom d'une région de l'espace (frontières de l'héliosphère, constellations), à une position de la scène. */
 export interface RegionLabel {
   key: string
   text: string
   /** position relative à l'origine flottante */
   pos: Vector3
   opacity: number
+  /** style (classe CSS) : « region » par défaut */
+  className?: string
+  /** ouvre une fiche au clic (par défaut) */
+  clickable?: boolean
+  /** sur le ciel, à l'infini : masqué derrière les globes, comme les noms d'étoiles */
+  sky?: boolean
 }
 
 interface Rect {
@@ -206,11 +212,10 @@ export class LabelLayer {
 
     const candidates: BodyNode[] = []
     for (const n of nodes) {
-      const forced = n.id === ids.selected || n.id === ids.hovered
       const huge = n.sr > viewport.h * 0.3
       const inFrame = n.sx > -50 && n.sx < viewport.w + 50 && n.sy > -20 && n.sy < viewport.h + 20
       // régions (héliosphère) : nommées à part, sur leur enveloppe
-      if (n.kind !== 'region' && !huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && (enabled || forced) && inFrame) {
+      if (n.kind !== 'region' && !huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && enabled && inFrame) {
         candidates.push(n)
       } else {
         const l = this.labels.get(n.id)
@@ -267,12 +272,13 @@ export class LabelLayer {
     }
 
     // noms d'étoiles brillantes (discrets), estompés derrière les globes ;
-    // toute étoile absente de la liste (étiquettes désactivées) s'efface
+    // toute étoile absente de la liste (calque « Noms des étoiles » masqué) s'efface
     for (const l of this.stars.values()) l.target = 0
     for (const s of starNames) {
       let l = this.stars.get(s.name)
       _v.copy(s.dir).multiplyScalar(1e6).add(camera.position).project(camera)
-      const on = enabled && _v.z < 1 && Math.abs(_v.x) < 0.98 && Math.abs(_v.y) < 0.98
+      // calque propre (noms des étoiles) : la liste reçue est vide quand il est masqué
+      const on = _v.z < 1 && Math.abs(_v.x) < 0.98 && Math.abs(_v.y) < 0.98
       if (!on) {
         if (l) this.hide(l)
         continue
@@ -295,7 +301,7 @@ export class LabelLayer {
       this.show(l, x, y, '', 1 - occ)
     }
 
-    // frontières de l'héliosphère : nom posé sur le flanc de chaque enveloppe
+    // régions : frontières de l'héliosphère (nom posé sur le flanc de chaque enveloppe), constellations
     for (const l of this.regions.values()) l.target = 0
     for (const r of regions) {
       let l = this.regions.get(r.key)
@@ -306,7 +312,7 @@ export class LabelLayer {
         continue
       }
       if (!l) {
-        l = this.makeLabel('lbl region', r.text)
+        l = this.makeLabel(`lbl ${r.className ?? 'region'}`, r.text)
         this.regions.set(r.key, l)
       }
       if (l.text.textContent !== r.text) {
@@ -318,15 +324,16 @@ export class LabelLayer {
       if (!l.w && l.displayed) l.w = l.el.offsetWidth
       const w = l.w || r.text.length * 7.5 + 8
       const rect = { x0: sx - w / 2, y0: sy - 8, x1: sx + w / 2, y1: sy + 8 }
-      if (this.overlaps(rect)) {
+      const occ = r.sky ? Math.max(skyOcclusion(rect.x0, sy), skyOcclusion(rect.x1, sy)) : 0
+      if (occ >= 0.995 || this.overlaps(rect)) {
         this.hide(l, sx - w / 2, sy - 8)
         continue
       }
       this.placed.push(rect)
       const cls = (r.key === ids.selected ? 's' : '') + (r.key === ids.hovered ? 'h' : '')
-      const op = Math.min(1, r.opacity)
+      const op = Math.min(1, r.opacity) * (1 - occ)
       // cliquable (fiche de la frontière) une fois lisible
-      if (op >= 0.35 && l.alpha > 0.25) this.hits.push({ id: r.key, x0: rect.x0 - 3, y0: rect.y0 - 3, x1: rect.x1 + 3, y1: rect.y1 + 3 })
+      if (r.clickable !== false && op >= 0.35 && l.alpha > 0.25) this.hits.push({ id: r.key, x0: rect.x0 - 3, y0: rect.y0 - 3, x1: rect.x1 + 3, y1: rect.y1 + 3 })
       this.show(l, sx - w / 2, sy - 8, cls, op)
     }
 

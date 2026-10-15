@@ -33,6 +33,8 @@ export interface FatLineOptions {
   trailLength?: number
   minAlpha?: number
   blending?: Blending
+  /** profil adouci : halo gaussien sur toute la largeur */
+  soft?: boolean
 }
 
 /**
@@ -64,6 +66,7 @@ export class FatLine extends Mesh<InstancedBufferGeometry, ShaderMaterial> {
         uTrailOn: { value: 1 },
         uMinAlpha: { value: opts.minAlpha ?? 0.12 },
         uMode: { value: opts.mode ?? LINE_MODE.trail },
+        uSoft: { value: opts.soft ? 1 : 0 },
       },
       transparent: true,
       depthWrite: false,

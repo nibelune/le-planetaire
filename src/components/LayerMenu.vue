@@ -8,7 +8,7 @@ import { num } from '../ui/format'
 
 const root = ref<HTMLElement>()
 /** calques généraux, puis calques propres à la Terre (satellites artificiels) */
-const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'landers', 'heliosphere']
+const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'landers', 'heliosphere']
 const earth: (keyof Layers)[] = ['satellites', 'satcloud']
 
 /** nombre de satellites du nuage (chargé en tâche de fond), pour l'explication du calque */

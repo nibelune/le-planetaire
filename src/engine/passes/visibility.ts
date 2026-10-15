@@ -1,3 +1,4 @@
+import { CROSSINGS } from '../../astro/heliosphere'
 import type { BodyNode } from '../BodyNode'
 import type { LayerWeights } from '../layers'
 import { smoothstep } from '../ScaleModel'
@@ -7,12 +8,17 @@ import { smoothstep } from '../ScaleModel'
  * de leur planète, petites lunes limitées au système actif (`systemWeight` : présence du système, en fondu).
  * Le corps suivi ou sélectionné reste toujours visible.
  */
+/** Sondes ayant franchi chaque frontière de l'héliosphère. */
+const CROSSERS = new Map(Object.entries(CROSSINGS).map(([kind, cs]) => [kind, new Set<string>(cs.map((c) => c.probe))]))
+
 export function computeVisibility(
   nodes: BodyNode[],
   layers: LayerWeights,
   ids: { focusId: string; selectedId: string | null },
   systemWeight: (id: string) => number,
 ): void {
+  // frontière de l'héliosphère sélectionnée ou suivie : les sondes qui l'ont franchie restent visibles
+  const crossers = CROSSERS.get(ids.selectedId ?? '') ?? CROSSERS.get(ids.focusId)
   for (const n of nodes) {
     const d = n.def
     let f = n.valid ? 1 : 0
@@ -39,7 +45,7 @@ export function computeVisibility(
     } else if (d.kind === 'comet') {
       f *= layers.comets
     } else if (d.kind === 'spacecraft') {
-      f *= layers.spacecraft
+      f *= crossers?.has(d.id) ? 1 : layers.spacecraft
     }
     if (n.id === ids.focusId || n.id === ids.selectedId) f = Math.max(f, n.valid ? 1 : 0)
     // un engin posé de l'autre côté de l'astre reste caché, même suivi ou sélectionné

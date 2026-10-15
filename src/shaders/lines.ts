@@ -73,6 +73,8 @@ uniform float uMinAlpha;
 uniform float uOrbitOn;
 uniform float uTrailOn;
 uniform int uMode;
+// profil adouci (halo) : opacité gaussienne sur toute la largeur au lieu d'un trait net
+uniform float uSoft;
 varying float vParam;
 varying float vSide;
 void main() {
@@ -80,6 +82,10 @@ void main() {
   float core = max(uWidth, 1.0);
   float dist = abs(vSide) * (core + 2.0) * 0.5;
   float aa = (1.0 - smoothstep(core * 0.5 - 0.5, core * 0.5 + 0.5, dist)) * min(1.0, uWidth);
+  if (uSoft > 0.5) {
+    float u = dist / (core * 0.5 + 1.0);
+    aa = exp(-u * u * 4.0);
+  }
   float a;
   if (uMode == 0) {
     // orbite fermée. Orbite (tracé complet) et traînée (derrière le corps) sont indépendantes :

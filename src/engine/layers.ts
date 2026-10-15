@@ -20,6 +20,10 @@ export interface Layers {
   landers: boolean
   /** frontières de l'héliosphère (choc terminal, héliopause) */
   heliosphere: boolean
+  /** figures et noms des principales constellations */
+  constellations: boolean
+  /** noms des étoiles les plus brillantes */
+  starNames: boolean
 }
 
 /** Poids animés des calques (0 → 1) : les bascules se font en fondu. */

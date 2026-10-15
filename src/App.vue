@@ -12,6 +12,8 @@ import TopBar from './components/TopBar.vue'
 import { Engine } from './engine/Engine'
 import { tr } from './i18n'
 import { app, engineRef } from './state/app'
+import { BODY_BY_ID } from './data/catalog'
+import { layersFor } from './ui/layersFor'
 
 /**
  * Écran de chargement d'index.html (affiché avant tout JavaScript) : l'application lui transmet
@@ -108,6 +110,14 @@ watch(
   () => ({ ...app.layers }),
   (l) => engineRef.value?.setLayers(l),
   { deep: true },
+)
+// un corps sélectionné (clic, liste, recherche, fiche) rallume les calques masqués dont il dépend
+watch(
+  () => app.selectedId,
+  (id) => {
+    const def = id ? BODY_BY_ID.get(id) : undefined
+    if (def) for (const k of layersFor(def)) app.layers[k] = true
+  },
 )
 watch(
   () => ({ ...app.fleets }),
@@ -207,6 +217,7 @@ function onKey(ev: KeyboardEvent) {
   } else if (k === 'o' || k === 'O') app.layers.orbits = !app.layers.orbits
   else if (k === 't' || k === 'T') app.layers.trails = !app.layers.trails
   else if (k === 'l' || k === 'L') app.layers.labels = !app.layers.labels
+  else if (k === 'c' || k === 'C') app.layers.constellations = !app.layers.constellations
   else if (k === 'm' || k === 'M') app.layers.moons = !app.layers.moons
   else if (k === 'b' || k === 'B') app.layers.belts = !app.layers.belts
   else if (k === 'k' || k === 'K') app.layers.kuiper = !app.layers.kuiper

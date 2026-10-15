@@ -9,7 +9,7 @@ import Icon from './Icon.vue'
  * Avis non bloquants : un chargement secondaire a échoué (trajectoires, nuage de satellites, étoiles, cartes),
  * l'atlas reste utilisable. Un avis disparaît seul après quelques secondes ; certains proposent une nouvelle tentative.
  */
-const RETRYABLE = new Set<NoticeKind>(['tracks', 'satellites', 'stars', 'rovers'])
+const RETRYABLE = new Set<NoticeKind>(['tracks', 'satellites', 'stars', 'rovers', 'constellations'])
 const timers = new Map<number, number>()
 
 function dismiss(id: number) {

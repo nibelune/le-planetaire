@@ -229,6 +229,13 @@ input {
   color: rgba(196, 210, 255, 0.62);
 }
 
+/* constellations : petites capitales très espacées, discrètes, comme sur une carte du ciel */
+.lbl.constellation {
+  font-size: 9px;
+  letter-spacing: 0.32em;
+  color: rgba(150, 172, 220, 0.28);
+}
+
 .lbl.star {
   font-family: var(--font-display);
   font-style: italic;

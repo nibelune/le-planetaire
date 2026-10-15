@@ -29,21 +29,25 @@ export const app = reactive({
   quality: 'high' as Quality,
   /** luminosité relative de la Voie lactée (0 à 2) */
   milkyWay: 1,
+  // au démarrage, une vue dépouillée : ceintures, sondes, héliosphère, constellations et noms des étoiles
+  // s'allument à la demande
   layers: {
     orbits: true,
     trails: true,
     labels: true,
     moons: true,
     minorMoons: true,
-    belts: true,
-    kuiper: true,
+    belts: false,
+    kuiper: false,
     comets: true,
-    spacecraft: true,
+    spacecraft: false,
     dwarfs: true,
     satellites: true,
     satcloud: true,
     landers: true,
-    heliosphere: true,
+    heliosphere: false,
+    constellations: false,
+    starNames: false,
   } as Layers,
   /** flottes du nuage de satellites (chargé en tâche de fond) et leur affichage */
   fleetList: [] as { id: string; count: number }[],
