@@ -14,6 +14,7 @@ import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
 import { category, description } from '../ui/bodyInfo'
 import { distanceKm, duration, formatDate, lightTime, num, periodDays, sci, sig, temperature } from '../ui/format'
+import BodyChildren from './BodyChildren.vue'
 import BodyGlyph from './BodyGlyph.vue'
 import Icon from './Icon.vue'
 
@@ -310,6 +311,9 @@ function goParent() {
             <li v-for="a in atmosphere" :key="a.g"><i :style="{ '--h': a.hue }" />{{ a.g }} <span>{{ num(app.lang, a.p, a.p < 1 ? 2 : 1) }} %</span></li>
           </ul>
         </div>
+
+        <!-- satellites (et, pour la Terre et Mars, satellites artificiels et engins posés) : de quoi les visiter -->
+        <BodyChildren :def="def" />
       </div>
     </aside>
   </Transition>
