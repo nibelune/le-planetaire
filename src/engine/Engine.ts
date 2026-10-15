@@ -54,6 +54,9 @@ const _sunOffset = new Vector3()
 /** durée du fondu d'un calque (s) */
 const LAYER_FADE_S = 0.7
 
+/** délai maximal entre les deux clics d'un double-clic (ms) */
+const DOUBLE_MS = 500
+
 /** longueur visée de l'indication d'échelle (px) */
 const LEGEND_PX = 110
 
@@ -88,6 +91,8 @@ export class Engine {
   private tickAcc = 0
   private viewport = { w: 1, h: 1 }
   private pointer = { x: -1, y: -1, downX: 0, downY: 0, downT: 0, inside: false }
+  /** dernier clic (instant, position) : pour reconnaître le second clic d'un double-clic */
+  private lastClick = { t: -Infinity, x: 0, y: 0 }
   private disposed = false
   private ro?: ResizeObserver
 
@@ -246,17 +251,17 @@ export class Engine {
     el.addEventListener('pointerup', (e) => {
       const moved = Math.hypot(e.clientX - this.pointer.downX, e.clientY - this.pointer.downY)
       if (moved > 5 || performance.now() - this.pointer.downT > 400) return
+      const now = performance.now()
+      const last = this.lastClick
+      // second clic d'un double-clic donné par habitude : ignoré. Le premier a lancé le vol, et le corps a déjà
+      // quitté le pointeur : ce clic tomberait dans le vide et ramènerait à la vue d'ensemble
+      if (now - last.t < DOUBLE_MS && Math.hypot(e.clientX - last.x, e.clientY - last.y) < (e.pointerType === 'mouse' ? 8 : 30)) {
+        last.t = -Infinity
+        return
+      }
+      this.lastClick = { t: now, x: e.clientX, y: e.clientY }
       const r = el.getBoundingClientRect()
-      const id = this.pickId(e.clientX - r.left, e.clientY - r.top)
-      this.select(id)
-      // le corps sélectionné devient le centre des rotations et du zoom, et vient au centre de l'image
-      const n = id ? this.universe.node(id) : undefined
-      if (n?.valid) this.rig.pivotTo(n, this.scale)
-    })
-    el.addEventListener('dblclick', (e) => {
-      const r = el.getBoundingClientRect()
-      const id = this.pickId(e.clientX - r.left, e.clientY - r.top)
-      if (id) this.focus(id)
+      this.click(this.pickId(e.clientX - r.left, e.clientY - r.top))
     })
   }
 
@@ -286,6 +291,15 @@ export class Engine {
     this.universe.hoveredId = id
     this.renderer.domElement.style.cursor = id ? 'pointer' : ''
     this.events.onHover?.(id)
+  }
+
+  /**
+   * Clic : vol vers le corps visé, cadré de près, et ouverture de sa fiche. Dans le vide : retour à la vue
+   * d'ensemble, face au Soleil, si l'on n'y est pas déjà (fiche ouverte, ou vue centrée sur un corps, fiche fermée).
+   */
+  private click(id: string | null): void {
+    if (id) this.focus(id)
+    else if (this.universe.selectedId || this.rig.awayFromOverview(this.scale)) this.overview()
   }
 
   // ------------------------------------------------------------------------------ API

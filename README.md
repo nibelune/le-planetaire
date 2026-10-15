@@ -46,7 +46,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - **héliosphère** : le choc terminal et l'héliopause, voiles translucides dont le nez fait face au vent interstellaire (longitude écliptique 255,7°, IBEX) et dont la queue s'étire à l'opposé. L'héliopause a le profil d'un demi-corps de Rankine, le choc terminal une forme plus ronde ; chacune porte une asymétrie nord-sud, et leurs paramètres sont ajustés sur les traversées de Voyager 1 et 2 (choc terminal à 94 et 84 UA, héliopause à 121,6 et 119 UA) : les sondes les franchissent aux dates réelles. La bulle, discrète, n'apparaît que vue du dehors, en s'éloignant au-delà de la vue d'ensemble. Chaque frontière est un objet de l'atlas : cliquable par son liseré ou son nom, avec sa fiche (distances, traversées) et un bouton qui règle la date pour voir chaque Voyager la franchir.
   - **constellations** : les figures de 34 constellations principales (le zodiaque sauf les Poissons, les grandes figures boréales et australes, la Croix du Sud), tracées en traits fins entre les étoiles du catalogue, interrompus autour d'elles comme sur une carte du ciel, avec leur nom en petites capitales. Les figures, traditionnelles et simplifiées, sont définies par les désignations de Bayer dans `scripts/constellations.mjs` et générées dans `public/data/constellations.json` par `npm run assets`.
 - **Interface** bilingue FR/EN :
-  - recherche et arborescence ;
+  - recherche toujours visible en haut de l'écran, avec suggestions dès la première lettre (accents et majuscules indifférents) ;
   - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
   - barre temporelle (−10 ans/s à +10 ans/s) et calques ;
   - raccourcis clavier (touche `?`) ;
@@ -57,13 +57,15 @@ Autres commandes : `npm run build` (vérification de types + build de production
 | Touche | Action |
 | --- | --- |
 | Glisser / molette | Tourner / zoomer |
-| Clic (astre, nom ou orbite) | Sélectionner et centrer : l'astre vient au centre de l'image et devient le centre des rotations et du zoom |
-| Double-clic | Cadrer l'astre de près |
+| Clic (astre, nom ou orbite) | Cadrer l'astre de près et ouvrir sa fiche |
+| Clic dans le vide | Revenir à la vue d'ensemble |
 | `Espace` | Lecture / pause |
 | `←` `→` | Ralentir / accélérer le temps |
 | `R` · `N` | Inverser le temps · revenir au présent |
 | `0`–`9` | Soleil, planètes, Pluton |
-| `F` · `Échap` | Centrer sur la sélection · vue d'ensemble |
+| `F` | Cadrer de près l'astre centré |
+| `I` | Afficher ou masquer la fiche (l'astre reste sélectionné) |
+| `Échap` | Fermer la fiche, puis vue d'ensemble |
 | `/` | Rechercher |
 | `O` `T` | Orbites, traînées des corps en mouvement |
 | `L` `M` | Étiquettes, satellites |
@@ -86,7 +88,7 @@ src/engine/passes/  étapes de chaque image, testables sans WebGL : projection �
 src/objects/        vues three.js : BodyView, SunView, Starfield, Belts, OrbitTrack, FatLine,
                     MinorMoons, CometView, SpacecraftView, SatelliteView, SatelliteSwarm
 src/shaders/        GLSL (corps, atmosphère, anneaux, Soleil, lignes, ciel, comètes)
-src/components/     interface Vue (navigation, fiche, barre temporelle, calques, modales)
+src/components/     interface Vue (recherche, fiche, barre temporelle, calques, modales)
 tests/              noyau astronomique, données, modèle d'échelle (Vitest)
 ```
 

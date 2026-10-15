@@ -260,8 +260,9 @@ function goPassage() {
 function focus() {
   if (def.value) engineRef.value?.focus(def.value.id)
 }
+/** Ferme la fiche ; le corps reste sélectionné (seul un clic dans le vide le désélectionne). */
 function close() {
-  engineRef.value?.select(null)
+  app.ui.infoOpen = false
 }
 function goParent() {
   if (parent.value) engineRef.value?.focus(parent.value.id)
@@ -270,7 +271,7 @@ function goParent() {
 
 <template>
   <Transition name="slide">
-    <aside v-if="def" :key="def.id" class="info glass" data-ui-block data-panel="info" :aria-label="def.name[app.lang]">
+    <aside v-if="def && app.ui.infoOpen" :key="def.id" class="info glass" data-ui-block data-panel="info" :aria-label="def.name[app.lang]">
       <header>
         <div class="eyebrow cat">{{ cat }}</div>
         <h2 class="display title">{{ def.name[app.lang] }}</h2>
@@ -311,6 +312,13 @@ function goParent() {
         </div>
       </div>
     </aside>
+  </Transition>
+  <!-- fiche fermée, corps toujours sélectionné : de quoi la rouvrir -->
+  <Transition name="slide">
+    <button v-if="def && !app.ui.infoOpen" class="reopen glass" data-ui-block :title="`${tr.showInfo} (I)`" @click="app.ui.infoOpen = true">
+      <Icon name="info" :size="16" />
+      <span class="reopen-name">{{ def.name[app.lang] }}</span>
+    </button>
   </Transition>
 </template>
 
@@ -520,6 +528,35 @@ dd.live::before {
   color: var(--text-3);
   margin-left: 2px;
 }
+.reopen {
+  position: absolute;
+  right: var(--gutter);
+  top: 84px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  max-width: 260px;
+  height: 40px;
+  padding: 0 16px 0 13px;
+  border-radius: 20px;
+  color: var(--gold);
+  z-index: 10;
+  transition: border-color 0.2s, background 0.2s;
+}
+.reopen:hover {
+  border-color: var(--hairline-strong);
+  background: var(--glass-strong);
+}
+.reopen-name {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .slide-enter-active,
 .slide-leave-active {
   transition: transform 0.55s var(--ease), opacity 0.45s var(--ease);
@@ -545,6 +582,10 @@ dd.live::before {
   .slide-enter-from,
   .slide-leave-to {
     transform: translateY(30px);
+  }
+  .reopen {
+    top: auto;
+    bottom: 84px;
   }
 }
 </style>

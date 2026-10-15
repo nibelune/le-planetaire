@@ -56,8 +56,9 @@ export const app = reactive({
   /** avis de chargement non bloquants (voir components/Notices.vue) */
   notices: [] as { id: number; kind: NoticeKind }[],
   ui: {
-    navOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
     layersOpen: false,
+    /** fiche du corps sélectionné : se ferme et se rouvre sans toucher à la sélection */
+    infoOpen: false,
     helpOpen: false,
     creditsOpen: false,
     searchFocus: 0,

@@ -3,6 +3,7 @@ import { tr } from '../i18n'
 import { app, engineRef, setLang } from '../state/app'
 import Icon from './Icon.vue'
 import LayerMenu from './LayerMenu.vue'
+import SearchBar from './SearchBar.vue'
 
 function overview() {
   engineRef.value?.overview()
@@ -12,14 +13,13 @@ function overview() {
 <template>
   <header class="topbar">
     <div class="brand" data-ui-block>
-      <button class="nav-toggle" :class="{ on: app.ui.navOpen }" :aria-label="tr.explore" :title="tr.explore" @click="app.ui.navOpen = !app.ui.navOpen">
-        <Icon name="menu" :size="18" />
-      </button>
       <div class="titles">
         <div class="display name">Solar Trek</div>
         <div class="eyebrow sub">{{ tr.appSubtitle }}</div>
       </div>
     </div>
+
+    <SearchBar class="find" />
 
     <div class="tools glass-shell" data-ui-block data-panel="tools">
       <button class="tool" :title="`${tr.overview} (${app.lang === 'fr' ? 'Échap' : 'Esc'})`" :aria-label="tr.overview" @click="overview"><Icon name="home" :size="18" /></button>
@@ -47,14 +47,17 @@ function overview() {
 </template>
 
 <style scoped>
+/* titre à gauche, recherche au centre de l'écran, outils à droite */
 .topbar {
   position: absolute;
   top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
   left: var(--gutter);
   right: var(--gutter);
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr minmax(180px, 440px) 1fr;
+  grid-template-areas: 'brand find tools';
   align-items: center;
-  justify-content: space-between;
+  column-gap: 16px;
   pointer-events: none;
   z-index: 20;
 }
@@ -62,27 +65,11 @@ function overview() {
   pointer-events: auto;
 }
 .brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
+  grid-area: brand;
+  justify-self: start;
 }
-.nav-toggle {
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
-  display: grid;
-  place-items: center;
-  color: var(--text-2);
-  border: 1px solid var(--hairline);
-  background: var(--glass);
-  backdrop-filter: var(--blur);
-  -webkit-backdrop-filter: var(--blur);
-  transition: color 0.2s, border-color 0.2s;
-}
-.nav-toggle.on,
-.nav-toggle:hover {
-  color: var(--gold);
-  border-color: var(--hairline-strong);
+.find {
+  grid-area: find;
 }
 .name {
   font-size: 19px;
@@ -99,6 +86,8 @@ function overview() {
   color: var(--text-3);
 }
 .tools {
+  grid-area: tools;
+  justify-self: end;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -164,7 +153,14 @@ function overview() {
 .layers-wrap {
   position: relative;
 }
+/* écran étroit : la recherche passe sur sa propre ligne, sous le titre et les outils */
 @media (max-width: 720px) {
+  .topbar {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'brand tools' 'find find';
+    column-gap: 10px;
+    row-gap: 10px;
+  }
   .titles .sub {
     display: none;
   }
@@ -182,12 +178,14 @@ function overview() {
     min-width: 30px;
     padding: 0 5px;
   }
-  .brand {
-    gap: 10px;
-  }
 }
-@media (max-width: 520px) {
-  .titles {
+/* téléphone : les outils occupent toute la largeur, sans le titre */
+@media (max-width: 560px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'tools' 'find';
+  }
+  .brand {
     display: none;
   }
 }

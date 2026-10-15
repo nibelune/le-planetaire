@@ -4,7 +4,6 @@ import CreditsContent from './components/CreditsContent.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import Notices from './components/Notices.vue'
 import Modal from './components/Modal.vue'
-import NavigationPanel from './components/NavigationPanel.vue'
 import ScaleLegend from './components/ScaleLegend.vue'
 import ScaleToast from './components/ScaleToast.vue'
 import TimeBar from './components/TimeBar.vue'
@@ -71,7 +70,11 @@ function createEngine(): Engine {
         app.direction = e.clock.direction
       },
       onFocus: (id) => (app.focusId = id),
-      onSelect: (id) => (app.selectedId = id),
+      // chaque sélection d'un corps (clic, recherche, touches) ouvre sa fiche, même s'il était déjà sélectionné
+      onSelect: (id) => {
+        app.selectedId = id
+        if (id) app.ui.infoOpen = true
+      },
       onHover: (id) => (app.hoveredId = id),
       onNotice: (kind) => {
         // un seul avis par type à la fois (plusieurs cartes manquantes : un message)
@@ -155,28 +158,27 @@ onBeforeUnmount(() => window.removeEventListener('resize', onResize))
 /**
  * Marges occupées par les panneaux, mesurées dans la mise en page (offsetLeft/offsetWidth ignorent les
  * translations des transitions) : rien à reporter à la main quand le CSS change. Un panneau plus large que
- * la moitié de l'écran est une feuille mobile : la liste recouvre la scène, la fiche occupe le bas.
+ * la moitié de l'écran est une feuille mobile : la fiche occupe le bas.
  */
 function measureInsets(): [number, number, number, number] {
   const w = window.innerWidth
   const h = window.innerHeight
-  let left = 0
   let right = 0
   let bottom = 0
-  // barre d'outils : ne compte que lorsqu'elle barre le haut de l'écran (mobile), pas dans un coin
-  const tools = document.querySelector<HTMLElement>('[data-panel="tools"]')
-  const top = tools && tools.offsetWidth > w / 2 ? tools.getBoundingClientRect().bottom : 0
-  const nav = app.ui.navOpen ? document.querySelector<HTMLElement>('[data-panel="nav"]') : null
-  if (nav && nav.offsetWidth < w / 2) left = nav.offsetLeft + nav.offsetWidth
-  const info = app.selectedId ? document.querySelector<HTMLElement>('[data-panel="info"]') : null
+  // outils et recherche : ne comptent que lorsqu'ils barrent le haut de l'écran (mobile), pas au centre ou dans un coin
+  let top = 0
+  for (const el of document.querySelectorAll<HTMLElement>('[data-panel="tools"], [data-panel="search"]')) {
+    if (el.offsetWidth > w / 2) top = Math.max(top, el.getBoundingClientRect().bottom)
+  }
+  const info = app.selectedId && app.ui.infoOpen ? document.querySelector<HTMLElement>('[data-panel="info"]') : null
   if (info) {
     if (info.offsetWidth < w / 2) right = w - info.offsetLeft
     else bottom = h - info.offsetTop
   }
-  return [left, right, bottom, top]
+  return [0, right, bottom, top]
 }
 watch(
-  () => [app.selectedId, app.ui.navOpen, app.introDone, winW.value, winH.value] as const,
+  () => [app.selectedId, app.ui.infoOpen, app.introDone, winW.value, winH.value] as const,
   async ([, , intro]) => {
     const e = engineRef.value
     if (!e) return
@@ -205,11 +207,12 @@ function onKey(ev: KeyboardEvent) {
   else if (k === 'r' || k === 'R') timebar.value?.reverse()
   else if (/^[0-9]$/.test(k)) e.focus(PLANET_KEYS[+k])
   else if (k === 'f' || k === 'F') {
-    if (app.selectedId) e.focus(app.selectedId)
+    // corps de la fiche ouverte, sinon corps centré par un simple clic
+    e.focus(app.selectedId ?? app.focusId)
   } else if (k === 'Escape') {
     if (app.ui.helpOpen || app.ui.creditsOpen || app.ui.layersOpen) {
       app.ui.helpOpen = app.ui.creditsOpen = app.ui.layersOpen = false
-    } else if (app.selectedId) e.select(null)
+    } else if (app.selectedId && app.ui.infoOpen) app.ui.infoOpen = false
     else e.overview()
   } else if (k === '/') {
     app.ui.searchFocus++
@@ -218,6 +221,9 @@ function onKey(ev: KeyboardEvent) {
   else if (k === 't' || k === 'T') app.layers.trails = !app.layers.trails
   else if (k === 'l' || k === 'L') app.layers.labels = !app.layers.labels
   else if (k === 'c' || k === 'C') app.layers.constellations = !app.layers.constellations
+  else if (k === 'i' || k === 'I') {
+    if (app.selectedId) app.ui.infoOpen = !app.ui.infoOpen
+  }
   else if (k === 'm' || k === 'M') app.layers.moons = !app.layers.moons
   else if (k === 'b' || k === 'B') app.layers.belts = !app.layers.belts
   else if (k === 'k' || k === 'K') app.layers.kuiper = !app.layers.kuiper
@@ -241,7 +247,6 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 
   <div class="chrome" :class="{ shown: app.introDone }">
     <TopBar />
-    <NavigationPanel />
     <InfoPanel />
     <TimeBar ref="timebar" />
     <ScaleLegend />

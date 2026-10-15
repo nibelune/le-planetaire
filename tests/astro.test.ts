@@ -464,3 +464,20 @@ describe('Calques d’un corps sélectionné', () => {
     expect(of(minor.id)).toEqual(['moons', 'minorMoons'])
   })
 })
+
+describe('Recherche', () => {
+  it('trouve les corps sans tenir compte des accents ni de la casse, les plus importants d’abord', async () => {
+    const { searchBodies } = await import('../src/ui/search')
+    const ids = (q: string) => searchBodies(q, 'fr').map((d) => d.id)
+    expect(ids('')).toEqual([])
+    expect(ids('   ')).toEqual([])
+    expect(ids('saturne')[0]).toBe('saturn')
+    expect(ids('saturn')[0]).toBe('saturn')
+    expect(ids('GANYMEDE')[0]).toBe('ganymede')
+    expect(ids('halley')).toContain('halley')
+    // début de nom avant le reste : Titan, puis Titania
+    expect(ids('tit').slice(0, 2)).toEqual(['titan', 'titania'])
+    expect(searchBodies('a', 'fr').length).toBeLessThanOrEqual(8)
+    expect(ids('zzzz')).toEqual([])
+  })
+})

@@ -51,8 +51,15 @@ watch(
   width: min(460px, calc(100vw - 2 * var(--gutter)));
   display: grid;
   gap: 8px;
-  z-index: 30;
+  /* sous les suggestions de la recherche, au-dessus de la fiche */
+  z-index: 15;
   pointer-events: none;
+}
+/* écran étroit : sous la recherche, qui a sa propre ligne */
+@media (max-width: 720px) {
+  .notices {
+    top: calc(var(--gutter) + 112px + env(safe-area-inset-top, 0px));
+  }
 }
 .notice {
   display: flex;
