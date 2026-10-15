@@ -143,6 +143,9 @@ export class Universe {
         const list = minorByParent.get(d.parent!) ?? []
         list.push(node)
         minorByParent.set(d.parent!, list)
+        // petites lunes intérieures (Naïade, Cordélia, Méthone…) : orbite tracée comme celle des grandes,
+        // les irrégulières lointaines restant dans l'écheveau
+        if (d.group === 'inner' || d.group === 'regular') this.addOrbit(node)
         continue
       }
       node.view = new BodyView(d, this.store)
@@ -151,16 +154,7 @@ export class Universe {
         node.comet = new CometView(d.activity ?? 1, this.resolution)
         this.root.add(node.comet.group)
       }
-      const isMoon = d.kind === 'moon'
-      node.orbit = new OrbitTrack(d, isMoon ? lighten(d.color) : d.color, {
-        width: d.kind === 'planet' ? 1.5 : isMoon ? 1.2 : 1.15,
-        opacity: d.kind === 'planet' ? 0.75 : d.kind === 'comet' ? 0.55 : isMoon ? 0.6 : 0.5,
-        segments: d.kind === 'comet' ? 720 : isMoon ? 256 : 512,
-        trail: 1.5,
-        // longueur de la traînée lumineuse (fraction d'orbite)
-        trailLength: d.kind === 'comet' ? 0.08 : isMoon ? 0.2 : d.kind === 'planet' ? 0.15 : 0.12,
-      })
-      this.orbitsGroup.add(node.orbit.line)
+      this.addOrbit(node)
     }
     for (const [parent, list] of minorByParent) {
       const g = new MinorMoons(
@@ -173,6 +167,20 @@ export class Universe {
       this.root.add(g.mesh)
       this.orbits.addYarn(parent, lighten(this.byId.get(parent)!.def.color))
     }
+  }
+
+  private addOrbit(node: BodyNode): void {
+    const d = node.def
+    const isMoon = d.kind === 'moon'
+    node.orbit = new OrbitTrack(d, isMoon ? lighten(d.color) : d.color, {
+      width: d.kind === 'planet' ? 1.5 : isMoon ? 1.2 : 1.15,
+      opacity: d.kind === 'planet' ? 0.75 : d.kind === 'comet' ? 0.55 : isMoon ? 0.6 : 0.5,
+      segments: d.kind === 'comet' ? 720 : isMoon ? 256 : 512,
+      trail: 1.5,
+      // longueur de la traînée lumineuse (fraction d'orbite)
+      trailLength: d.kind === 'comet' ? 0.08 : isMoon ? 0.2 : d.kind === 'planet' ? 0.15 : 0.12,
+    })
+    this.orbitsGroup.add(node.orbit.line)
   }
 
   node(id: string): BodyNode | undefined {

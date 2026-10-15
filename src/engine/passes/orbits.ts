@@ -76,7 +76,7 @@ export class OrbitPass {
       const near = smoothstep(0.004, 0.04, n.camDist / orbitR)
       const hl = 1 + 0.8 * o.glow
       const kind = n.def.kind
-      const baseOp = kind === 'planet' ? 0.5 : kind === 'comet' ? 0.3 : kind === 'moon' ? 0.55 : kind === 'satellite' ? 0.4 : kind === 'dwarf' ? 0.32 : 0.22
+      const baseOp = kind === 'planet' ? 0.5 : kind === 'comet' ? 0.3 : kind === 'moon' ? (n.def.major ? 0.55 : 0.42) : kind === 'satellite' ? 0.4 : kind === 'dwarf' ? 0.32 : 0.22
       const context = kind === 'moon' || kind === 'satellite' ? 1 : helioFade
       line.uniforms.uOpacity.value = Math.min(1, baseOp * hl) * parentFade * near * context * o.show
       line.uniforms.uWidth.value = (kind === 'planet' ? 1.5 : 1.2) * (1 + 0.5 * o.glow) * pixelRatio
@@ -105,7 +105,8 @@ export class OrbitPass {
       if (yarn.version === scale.version && Math.abs(jd - yarn.jd) < 20) continue
       yarn.version = scale.version
       yarn.jd = jd
-      const kids = parent.children.filter((c) => c.minor && c.def.ephem.type === 'kepler')
+      // petites lunes sans orbite propre (les irrégulières ; les intérieures ont leur tracé)
+      const kids = parent.children.filter((c) => c.minor && !c.orbit && c.def.ephem.type === 'kepler')
       const SEG = 96
       const start = new Float32Array(kids.length * SEG * 3)
       const end = new Float32Array(kids.length * SEG * 3)
