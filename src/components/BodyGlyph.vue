@@ -28,16 +28,16 @@ const PROC_COLOR: Record<ProceduralPreset, string> = {
 
 /**
  * Aspect d'un disque : sa carte de surface (un hémisphère ; la vignette s'affiche en attendant la carte 2k),
- * sinon la teinte de sa surface procédurale.
+ * sinon la teinte de sa surface procédurale ; multipliée, comme dans le rendu 3D, par la teinte propre du corps
+ * (la brume orangée de Titan sur une carte grise).
  */
 function look(d: BodyDef): Record<string, string> {
   const entry = d.surface.map ? engineRef.value?.store.manifest[d.surface.map] : undefined
   const urls = [entry?.lo, entry?.thumb].filter(Boolean).map((u) => `url(${import.meta.env.BASE_URL}${u})`)
-  if (urls.length) return { backgroundImage: urls.join(', ') }
-  let c = PROC_COLOR[d.surface.procedural ?? 'rock']
+  const out: Record<string, string> = urls.length ? { backgroundImage: urls.join(', ') } : { backgroundColor: PROC_COLOR[d.surface.procedural ?? 'rock'] }
   const t = d.surface.tint
-  if (t) c = `color-mix(in srgb, ${c} 45%, rgb(${t.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')}))`
-  return { backgroundColor: c }
+  if (t) out['--tint'] = `rgb(${t.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')})`
+  return out
 }
 
 /** Diamètre de chaque disque, en fraction du côté du carré : le plus grand en occupe 78 %, l'autre à l'échelle. */
@@ -85,6 +85,14 @@ const pair = computed(() => {
   /* un hémisphère de la carte équirectangulaire */
   background-size: 200% 100%;
   background-position: center;
+}
+/* teinte propre du corps, multipliée à la surface */
+.ball::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--tint, transparent);
+  mix-blend-mode: multiply;
 }
 /* éclairé d'en haut à gauche, assombri vers le limbe */
 .ball::after {
