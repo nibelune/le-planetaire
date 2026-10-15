@@ -9,8 +9,19 @@ import { DEPTH_SCALE, FAR_PLANE } from './depth'
 import type { ScaleModel } from './ScaleModel'
 import type { BodyNode } from './BodyNode'
 
-const easeInOut = (t: number) => (t < 0.5 ? 16 * t ** 5 : 1 - Math.pow(-2 * t + 2, 5) / 2)
-const easeSmooth = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+const EXPO_FLOOR = 2 ** -10
+/**
+ * Courbe des vols (expoInOut) : départ et arrivée très doux, l'essentiel du trajet au milieu. Ramenée exactement
+ * à 0 et à 1 aux extrémités : la formule usuelle s'arrête à 0,05 % du but, et ce reste sautait à la dernière image.
+ */
+const expoInOut = (t: number): number => {
+  if (t <= 0) return 0
+  if (t >= 1) return 1
+  const half = (x: number) => (2 ** (20 * x - 10) - EXPO_FLOOR) / (2 * (1 - EXPO_FLOOR))
+  return t < 0.5 ? half(t) : 1 - half(1 - t)
+}
+/** Vitesse et accélération nulles aux deux bouts (smootherstep). */
+const settle = (x: number) => x * x * x * (x * (x * 6 - 15) + 10)
 
 interface Flight {
   from: BodyNode
@@ -288,9 +299,11 @@ export class CameraRig {
     const f = this.flight
     if (f) {
       f.t = Math.min(1, f.t + dt / f.duration)
-      const s = easeInOut(f.t)
-      // origine : interpolation entre deux corps en mouvement
-      this.origin.copy(f.from.display).lerp(f.to.display, easeSmooth(Math.min(1, f.t * 1.08)))
+      const s = expoInOut(f.t)
+      // origine : interpolation entre deux corps en mouvement, posée un peu avant la fin du zoom. Le trajet peut
+      // valoir des milliers de fois la distance finale de la caméra : la moindre vitesse résiduelle à l'arrivée
+      // se verrait, d'où l'arrêt en douceur (settle) par-dessus la courbe expo
+      this.origin.copy(f.from.display).lerp(f.to.display, settle(expoInOut(Math.min(1, f.t * 1.08))))
       // zoom logarithmique entre les deux distances, combiné en douceur au recul (valeur absolue,
       // indépendante de l'écart d'échelle entre départ et arrivée — ex. d'une sonde à une planète)
       const base = Math.exp(Math.log(f.d0) + (Math.log(f.d1) - Math.log(f.d0)) * s)
