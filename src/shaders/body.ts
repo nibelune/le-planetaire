@@ -128,11 +128,15 @@ void main() {
   vec3 L = normalize(uSunPos - vWorldPos);
   vec3 V = normalize(cameraPosition - vWorldPos);
   vec2 uv = vec2(fract(vUv.x + uLonOffset), vUv.y);
+  // dérivées des coordonnées non repliées : au méridien où la longitude repasse de 1 à 0, des dérivées implicites
+  // feraient croire à une texture vue de très loin (niveau de mip le plus flou), d'où une couture d'un pixel
+  vec2 gx = dFdx(vUv);
+  vec2 gy = dFdy(vUv);
 
   vec3 albedo;
   float h;
   if (uHasMap > 0.5) {
-    vec4 t = texture2D(uMap, uv);
+    vec4 t = textureGrad(uMap, uv, gx, gy);
     albedo = t.rgb * uTint;
     h = dot(t.rgb, vec3(0.299, 0.587, 0.114));
   } else {
@@ -141,20 +145,37 @@ void main() {
 
 #ifdef EARTH
   if (uHasNormal > 0.5) {
-    vec3 nm = texture2D(uNormalMap, uv).xyz * 2.0 - 1.0;
+    vec3 nm = textureGrad(uNormalMap, uv, gx, gy).xyz * 2.0 - 1.0;
     N = normalize(Ng * nm.z * 1.0 + (vEast * nm.x + vNorth * nm.y) * 0.9);
   }
 #endif
   if (uBump > 0.0) {
-    // carte agrandie au-delà de sa résolution (un texel sur plusieurs pixels) : le relief tiré de la luminance
-    // ferait de chaque texel une facette ; il s'estompe
-    float mag = 1.0;
+    vec2 dH;
     if (uHasMap > 0.5) {
-      vec2 tpp = fwidth(uv) * vec2(textureSize(uMap, 0));
-      mag = smoothstep(0.12, 0.7, max(tpp.x, tpp.y));
+      // relief tiré de la luminance de la carte, filtré : pente mesurée par échantillons voisins sur un niveau de mip
+      // plus flou que celui affiché (le bruit et les blocs JPEG de la carte ne deviennent pas du relief), puis
+      // ramenée à l'écran par la règle de dérivation — et non par dFdx/dFdy de la luminance, calculées par blocs de
+      // 2 × 2 pixels, qui pixelisaient le relief en gros plan. Dérivées des coordonnées vUv non repliées, et voisins
+      // est/ouest repliés en longitude (la carte ne se répète pas d'elle-même) : pas de couture.
+      vec2 ts = vec2(textureSize(uMap, 0));
+      vec2 dx = gx;
+      vec2 dy = gy;
+      float tpp = max(length(dx * ts), length(dy * ts));
+      // carte agrandie au-delà de sa résolution (un texel sur plusieurs pixels) : le relief s'estompe
+      float mag = smoothstep(0.12, 0.7, tpp);
+      float lod = max(log2(max(tpp, 1e-6)), 0.0) + 1.0;
+      vec2 e = exp2(lod) / ts;
+      const vec3 LUM = vec3(0.299, 0.587, 0.114);
+      float hE = dot(textureLod(uMap, vec2(fract(uv.x + e.x), uv.y), lod).rgb, LUM);
+      float hW = dot(textureLod(uMap, vec2(fract(uv.x - e.x), uv.y), lod).rgb, LUM);
+      float hN = dot(textureLod(uMap, uv + vec2(0.0, e.y), lod).rgb, LUM);
+      float hS = dot(textureLod(uMap, uv - vec2(0.0, e.y), lod).rgb, LUM);
+      vec2 gradUv = vec2(hE - hW, hN - hS) / (2.0 * e);
+      dH = vec2(dot(gradUv, dx), dot(gradUv, dy)) * mag;
+    } else {
+      dH = vec2(dFdx(h), dFdy(h));
     }
-    vec2 dH = vec2(dFdx(h), dFdy(h)) * uBump * uRadiusWorld * 0.012 * mag;
-    N = perturbNormalArb(vWorldPos, N, dH);
+    N = perturbNormalArb(vWorldPos, N, dH * uBump * uRadiusWorld * 0.012);
   }
 
   float mu0g = dot(Ng, L);
@@ -203,11 +224,11 @@ void main() {
   vec2 toSun = vec2(dot(L, vEast), dot(L, vNorth));
   float cosLat = max(0.15, sqrt(1.0 - pow(dot(Ng, normalize(vNorth + Ng * 0.0)), 2.0)));
   vec2 shOff = toSun * 0.0035 / vec2(6.2831 * cosLat, 3.1416);
-  float cloudHere = texture2D(uClouds, vec2(fract(uv.x + uCloudShift), uv.y)).r;
-  float cloudSh = texture2D(uClouds, vec2(fract(uv.x + uCloudShift) + shOff.x, uv.y + shOff.y)).r;
+  float cloudHere = textureGrad(uClouds, vec2(fract(uv.x + uCloudShift), uv.y), gx, gy).r;
+  float cloudSh = textureGrad(uClouds, vec2(fract(uv.x + uCloudShift) + shOff.x, uv.y + shOff.y), gx, gy).r;
   col *= 1.0 - 0.45 * cloudSh * terminator;
   // reflet du Soleil sur les océans
-  float ocean = texture2D(uSpec, uv).r;
+  float ocean = textureGrad(uSpec, uv, gx, gy).r;
   vec3 H = normalize(L + V);
   float fres = 0.02 + 0.98 * pow(1.0 - max(dot(Ng, V), 0.0), 5.0);
   float nh = max(dot(N, H), 0.0);
@@ -215,7 +236,7 @@ void main() {
   col += vec3(1.0, 0.9, 0.75) * ocean * (glint + fres * 0.08) * sh * terminator * (1.0 - cloudHere) * uLight;
   // lumières des villes côté nuit
   float night = smoothstep(0.08, -0.18, mu0g);
-  vec3 lights = texture2D(uNight, uv).rgb;
+  vec3 lights = textureGrad(uNight, uv, gx, gy).rgb;
   lights = pow(lights, vec3(1.6)) * vec3(1.6, 1.15, 0.7) * 2.4;
   col += lights * night * (1.0 - 0.75 * cloudHere);
   // diffusion atmosphérique au sol (bleu au limbe, rougeoiement au terminateur)
@@ -252,7 +273,8 @@ void main() {
   vec3 N = normalize(vWorldNormal);
   vec3 L = normalize(uSunPos - vWorldPos);
   vec3 V = normalize(cameraPosition - vWorldPos);
-  float c = texture2D(uClouds, vec2(fract(vUv.x + uCloudShift), vUv.y)).r;
+  // dérivées continues : pas de couture au méridien de repli (voir plus haut)
+  float c = textureGrad(uClouds, vec2(fract(vUv.x + uCloudShift), vUv.y), dFdx(vUv), dFdy(vUv)).r;
   float a = smoothstep(0.08, 0.9, c);
   float mu0 = dot(N, L);
   float lit = smoothstep(-0.12, 0.3, mu0);
