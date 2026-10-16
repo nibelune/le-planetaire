@@ -2,8 +2,6 @@
 import { nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { tr } from '../i18n'
 import { app } from '../state/app'
-import Icon from './Icon.vue'
-import LayerMenu from './LayerMenu.vue'
 import SearchBar from './SearchBar.vue'
 
 const nameEl = ref<HTMLElement>()
@@ -67,31 +65,11 @@ watch(
     </div>
 
     <SearchBar class="find" />
-
-    <div class="tools glass-shell" data-ui-block data-panel="tools">
-      <div class="layers-wrap">
-        <button class="tool" :class="{ on: app.ui.layersOpen }" :title="tr.layers.title" :aria-label="tr.layers.title" :aria-expanded="app.ui.layersOpen" @click="app.ui.layersOpen = !app.ui.layersOpen">
-          <Icon name="layers" :size="18" />
-        </button>
-        <Transition name="pop"><LayerMenu v-if="app.ui.layersOpen" /></Transition>
-      </div>
-
-      <!-- langue, Voie lactée, qualité, aide et crédits : une seule fenêtre -->
-      <button
-        class="tool"
-        :class="{ on: app.ui.settingsOpen }"
-        :title="tr.settings.button"
-        :aria-label="tr.settings.button"
-        @click="(app.ui.settingsTab = 'settings'), (app.ui.settingsOpen = true)"
-      >
-        <Icon name="sliders" :size="18" />
-      </button>
-    </div>
   </header>
 </template>
 
 <style scoped>
-/* titre à gauche, recherche au centre de l'écran, outils à droite */
+/* titre à gauche, recherche au centre de l'écran (les outils sont dans la barre du temps) */
 .topbar {
   position: absolute;
   top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
@@ -99,7 +77,7 @@ watch(
   right: var(--gutter);
   display: grid;
   grid-template-columns: 1fr minmax(180px, 440px) 1fr;
-  grid-template-areas: 'brand find tools';
+  grid-template-areas: 'brand find .';
   align-items: center;
   column-gap: 16px;
   pointer-events: none;
@@ -136,69 +114,32 @@ watch(
   font-size: 9.5px;
   color: var(--text-3);
 }
-.tools {
-  grid-area: tools;
-  justify-self: end;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 5px;
-  border-radius: 14px;
-}
-.tool {
-  height: 34px;
-  min-width: 34px;
-  padding: 0 8px;
-  border-radius: 9px;
-  display: grid;
-  place-items: center;
-  color: var(--text-2);
-  transition: background 0.2s, color 0.2s;
-}
-.tool:hover,
-.tool.on {
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-1);
-}
-.layers-wrap {
-  position: relative;
-}
 /* écran moyen : sans le titre, la recherche à gauche */
 @media (max-width: 1279.98px) {
   .topbar {
-    grid-template-columns: minmax(0, 440px) 1fr auto;
-    grid-template-areas: 'find . tools';
+    grid-template-columns: minmax(0, 440px) 1fr;
+    grid-template-areas: 'find .';
   }
   .brand {
     display: none;
   }
 }
-/* téléphone : la recherche prend toute la place laissée par les outils */
+/* téléphone : la recherche sur toute la largeur */
 @media (max-width: 720px) {
   .topbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'find tools';
-    column-gap: 10px;
-  }
-  .tool {
-    min-width: 30px;
-    padding: 0 5px;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: 'find';
   }
 }
-/* téléphone à l'horizontale : la recherche à gauche, de largeur contenue (sinon elle barrerait tout le haut), les
-   outils à droite */
+/* téléphone à l'horizontale : la recherche à gauche, de largeur contenue (sinon elle barrerait tout le haut ; la
+   droite est à la fiche) */
 @media (orientation: landscape) and (max-height: 500px) {
   .topbar {
-    grid-template-columns: minmax(0, 360px) 1fr auto;
-    grid-template-areas: 'find . tools';
-    column-gap: 10px;
+    grid-template-columns: minmax(0, 360px) 1fr;
+    grid-template-areas: 'find .';
   }
   .brand {
     display: none;
-  }
-  .tool {
-    min-width: 30px;
-    padding: 0 5px;
   }
 }
 </style>

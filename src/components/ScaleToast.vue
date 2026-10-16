@@ -68,7 +68,7 @@ onBeforeUnmount(() => clearTimeout(timer))
 /* téléphone : au-dessus du bouton d'échelle, qui se trouve juste au-dessus de la barre du temps */
 @media (max-width: 720px) {
   .toast-wrap {
-    bottom: calc(var(--gutter) + 120px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--gutter) + var(--timebar-h) + 56px + env(safe-area-inset-bottom, 0px));
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {

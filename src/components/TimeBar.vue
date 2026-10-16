@@ -6,6 +6,7 @@ import { app, engineRef } from '../state/app'
 import { formatDate } from '../ui/format'
 import DatePicker from './DatePicker.vue'
 import Icon from './Icon.vue'
+import LayerMenu from './LayerMenu.vue'
 
 const pickerOpen = ref(false)
 const date = computed(() => (app.jd ? dateFromJd(app.jd) : new Date()))
@@ -71,8 +72,34 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 </script>
 
 <template>
-  <div class="timebar glass-shell" :class="{ picking: pickerOpen }" data-ui-block data-panel="timebar">
-    <div class="controls">
+  <div class="timebar glass-shell" :class="{ raised: pickerOpen || app.ui.layersOpen }" data-ui-block data-panel="timebar">
+    <!-- calques ; langue, Voie lactée, qualité, aide et crédits (une seule fenêtre) -->
+    <div class="controls tools">
+      <div class="layers-wrap">
+        <button
+          class="btn"
+          :class="{ open: app.ui.layersOpen }"
+          :title="tr.layers.title"
+          :aria-label="tr.layers.title"
+          :aria-expanded="app.ui.layersOpen"
+          @click="app.ui.layersOpen = !app.ui.layersOpen"
+        >
+          <Icon name="layers" :size="16" />
+        </button>
+        <Transition name="pop"><LayerMenu v-if="app.ui.layersOpen" /></Transition>
+      </div>
+      <button
+        class="btn"
+        :class="{ open: app.ui.settingsOpen }"
+        :title="tr.settings.button"
+        :aria-label="tr.settings.button"
+        @click="(app.ui.settingsTab = 'settings'), (app.ui.settingsOpen = true)"
+      >
+        <Icon name="sliders" :size="16" />
+      </button>
+    </div>
+    <span class="sep" aria-hidden="true" />
+    <div class="controls transport">
       <button class="btn" :class="{ on: app.direction < 0 }" :title="tr.time.reverse" :aria-label="tr.time.reverse" @click="reverse"><Icon name="reverse" :size="16" /></button>
       <button class="btn" :title="tr.time.slower" :aria-label="tr.time.slower" @click="slower"><Icon name="slower" :size="15" /></button>
       <button class="btn play" :title="app.playing ? tr.time.pause : tr.time.play" :aria-label="app.playing ? tr.time.pause : tr.time.play" @click="togglePlay">
@@ -88,7 +115,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
         <span class="rate" :class="{ rev: app.direction < 0, paused: !app.playing }">{{ app.direction < 0 ? '−' : '' }}{{ rate }}</span>
       </div>
     </div>
-    <div class="controls">
+    <div class="controls extra">
       <button class="btn" :title="tr.time.now" :aria-label="tr.time.now" @click="now"><Icon name="now" :size="16" /></button>
       <button
         class="btn"
@@ -119,9 +146,19 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
   border-radius: 999px;
   z-index: 12;
 }
-/* sélecteur de date ouvert : devant la barre du haut (sur un écran bas, il remonte jusqu'à elle) */
-.timebar.picking {
+/* sélecteur de date ou menu des calques ouvert : devant la barre du haut (sur un écran bas, ils remontent jusqu'à elle) */
+.timebar.raised {
   z-index: 25;
+}
+.layers-wrap {
+  position: relative;
+}
+/* outils, puis le temps */
+.sep {
+  align-self: stretch;
+  width: 1px;
+  margin: 6px -6px;
+  background: var(--hairline-strong);
 }
 .controls {
   display: flex;
@@ -198,82 +235,102 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 /* juste au-dessus du téléphone : barre resserrée, pour que l'échelle tienne encore à sa gauche */
 @media (max-width: 900px) {
   .timebar {
-    gap: 10px;
+    gap: 8px;
   }
   .readout {
-    min-width: 180px;
-  }
-}
-@media (max-width: 720px) {
-  .timebar {
-    left: var(--gutter);
-    right: var(--gutter);
-    transform: none;
-    gap: 6px;
-    padding: 8px 10px;
-    justify-content: space-between;
-  }
-  /* la date occupe la place laissée par les boutons ; sa largeur décide de la mise en page de la ligne suivante */
-  .readout {
-    flex: 1 1 0;
-    min-width: 0;
-    container-type: inline-size;
-  }
-  .date {
-    font-size: 14px;
-  }
-  /* heure et vitesse jamais coupées : sur une ligne s'il y a la place, sinon la vitesse sur une troisième */
-  .sub {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 1px;
-  }
-  .time,
-  .rate {
-    white-space: nowrap;
-  }
-  .dot {
-    display: none;
-  }
-  @container (min-width: 230px) {
-    .sub {
-      flex-direction: row;
-      justify-content: center;
-    }
-    .dot {
-      display: inline;
-    }
+    min-width: 160px;
   }
   .btn {
     width: 30px;
     height: 30px;
   }
+  .btn.play {
+    width: 38px;
+    height: 38px;
+  }
 }
-/* téléphone à l'horizontale : en bas à gauche, au plus près du bord, compacte (hauteur --timebar-h) */
+/* téléphone : deux lignes — la date (heure et vitesse) en haut, tous les boutons en bas, sous le pouce ; hauteur
+   --timebar-h, dont dépendent la fiche, l'échelle, l'avis d'échelle et le sélecteur de date */
+@media (max-width: 720px) {
+  .timebar {
+    left: var(--gutter);
+    right: var(--gutter);
+    transform: none;
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-areas:
+      'readout readout readout readout'
+      'tools sep transport extra';
+    align-items: center;
+    row-gap: 4px;
+    column-gap: 8px;
+    padding: 7px 10px 8px;
+    border-radius: 24px;
+  }
+  .tools {
+    grid-area: tools;
+  }
+  .sep {
+    grid-area: sep;
+    margin: 6px 0;
+  }
+  .transport {
+    grid-area: transport;
+    justify-self: center;
+  }
+  .extra {
+    grid-area: extra;
+  }
+  .readout {
+    grid-area: readout;
+    display: flex;
+    justify-content: center;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+  .date {
+    font-size: 14px;
+  }
+  .sub {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+  .btn {
+    width: 32px;
+    height: 32px;
+  }
+  .btn.play {
+    width: 38px;
+    height: 38px;
+  }
+}
+/* téléphone à l'horizontale : une seule ligne, en bas à gauche, au plus près du bord, compacte (hauteur --timebar-h) */
 @media (orientation: landscape) and (max-height: 500px) {
   .timebar {
     left: var(--gutter);
     right: auto;
     bottom: var(--bottom-gap);
     transform: none;
+    display: flex;
     justify-content: flex-start;
-    gap: 10px;
+    gap: 8px;
     padding: 6px 12px 6px 8px;
+    border-radius: 999px;
+  }
+  .sep {
+    margin: 6px -2px;
   }
   .readout {
+    display: block;
     flex: none;
-    min-width: 160px;
-    container-type: normal;
+    min-width: 150px;
   }
   .date {
     font-size: 15px;
   }
   .sub {
-    display: block;
-  }
-  .dot {
-    display: inline;
+    margin-top: 3px;
   }
   .btn {
     width: 30px;

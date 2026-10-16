@@ -668,9 +668,9 @@ dd.live::before {
     top: auto;
     left: var(--gutter);
     right: var(--gutter);
-    bottom: 84px;
     width: auto;
     max-height: 46vh;
+    bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px) + var(--timebar-h) + 8px);
     background: var(--glass-strong);
   }
   .title {
@@ -682,14 +682,14 @@ dd.live::before {
   }
   .reopen {
     top: auto;
-    bottom: 84px;
+    bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px) + var(--timebar-h) + 8px);
   }
 }
-/* téléphone à l'horizontale : la fiche prend toute la hauteur à droite, des outils jusqu'en bas (la barre du temps
-   est à gauche), en-tête resserré */
+/* téléphone à l'horizontale : la fiche prend toute la hauteur à droite (la barre du temps est à gauche), en-tête
+   resserré */
 @media (orientation: landscape) and (max-height: 500px) {
   .info {
-    top: calc(var(--gutter) + env(safe-area-inset-top, 0px) + 54px);
+    top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
     bottom: var(--bottom-gap);
     left: auto;
     right: var(--gutter);
@@ -718,7 +718,7 @@ dd.live::before {
   }
 }
 /* … et, sur un écran trop étroit pour la loger à côté de la barre du temps, elle s'arrête au-dessus */
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 819.98px) {
   .info {
     bottom: calc(var(--bottom-gap) + var(--timebar-h) + 8px);
   }

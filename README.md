@@ -52,8 +52,8 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - à chaque visite, un bref message d'accueil explique l'atlas et ses gestes, à la fin du travelling d'ouverture (case « Ne plus afficher ») ;
   - recherche en haut de l'écran, avec suggestions dès la première lettre (accents et majuscules indifférents) ;
   - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
-  - barre temporelle (−10 ans/s à +10 ans/s) et calques ;
-  - une fenêtre « Réglages, aide et crédits » (bouton en haut à droite) : langue, luminosité de la Voie lactée, qualité d'affichage, liste des commandes (touche `?`), sources et crédits ;
+  - barre temporelle (−10 ans/s à +10 ans/s), précédée des boutons des calques et des réglages ;
+  - une fenêtre « Réglages, aide et crédits » : langue, luminosité de la Voie lactée, qualité d'affichage, liste des commandes (touche `?`), sources et crédits ;
   - mise en page mobile.
 
 ## Raccourcis

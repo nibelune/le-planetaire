@@ -29,19 +29,35 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 </template>
 
 <style scoped>
+/* au-dessus du bouton, dans la barre du temps */
 .menu {
   position: absolute;
-  right: -6px;
-  top: 46px;
+  left: -8px;
+  bottom: calc(100% + 26px);
   width: 260px;
   padding: 14px 16px 16px;
   background: var(--glass-strong);
   /* petits écrans : le menu défile plutôt que de déborder */
-  max-height: calc(100dvh - 96px);
+  max-height: calc(100dvh - 120px);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* apparition et disparition en fondu (transition « pop » posée par la barre d'outils) */
+/* téléphone : le bouton est sur la seconde ligne de la barre du temps, le menu s'ouvre au-dessus de toute la barre */
+@media (max-width: 720px) {
+  .menu {
+    left: -10px;
+    bottom: calc(100% + 44px);
+    max-height: calc(100dvh - var(--timebar-h) - 48px);
+  }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  .menu {
+    left: -8px;
+    bottom: calc(100% + 20px);
+    max-height: calc(100dvh - var(--bottom-gap) - var(--timebar-h) - 18px);
+  }
+}
+/* apparition et disparition en fondu (transition « pop » posée par la barre du temps) */
 .menu.pop-enter-active {
   transition: opacity 0.35s var(--ease), transform 0.35s var(--ease);
 }
@@ -51,7 +67,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 .menu.pop-enter-from,
 .menu.pop-leave-to {
   opacity: 0;
-  transform: translateY(-6px);
+  transform: translateY(6px);
 }
 .head {
   margin: 4px 0 8px;

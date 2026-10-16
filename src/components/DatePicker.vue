@@ -484,7 +484,7 @@ footer {
     position: fixed;
     right: var(--gutter);
     left: var(--gutter);
-    bottom: calc(var(--gutter) + 72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--gutter) + var(--timebar-h) + 8px + env(safe-area-inset-bottom, 0px));
     width: auto;
   }
 }

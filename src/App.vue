@@ -180,9 +180,9 @@ function measureInsets(): [number, number, number, number] {
   const h = window.innerHeight
   let right = 0
   let bottom = 0
-  // outils et recherche : ne comptent que lorsqu'ils barrent le haut de l'écran (mobile), pas au centre ou dans un coin
+  // recherche : ne compte que lorsqu'elle barre le haut de l'écran (mobile), pas au centre ou dans un coin
   let top = 0
-  for (const el of document.querySelectorAll<HTMLElement>('[data-panel="tools"], [data-panel="search"]')) {
+  for (const el of document.querySelectorAll<HTMLElement>('[data-panel="search"]')) {
     if (el.offsetWidth > w / 2) top = Math.max(top, el.getBoundingClientRect().bottom)
   }
   // barre du temps : de même en bas (mobile) ; fiche fermée, l'astre est centré au-dessus d'elle
