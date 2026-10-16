@@ -1,4 +1,4 @@
-# Le planétaire — Atlas du système solaire
+# Le planétaire — Un atlas du système solaire
 
 *En anglais : The Orrery — An atlas of the Solar System.*
 

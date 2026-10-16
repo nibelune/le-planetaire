@@ -4,7 +4,7 @@ import { app } from '../state/app'
 
 const fr = {
   appName: 'Le planétaire',
-  appSubtitle: 'Atlas du système solaire',
+  appSubtitle: 'Un atlas du système solaire',
   search: 'Trouver un corps céleste…',
   noResult: 'Aucun résultat',
   sections: {
