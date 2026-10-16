@@ -296,10 +296,10 @@ function goParent() {
         </div>
 
         <dl class="grid">
-          <template v-for="r in rows" :key="r.k">
+          <div v-for="r in rows" :key="r.k" class="kv">
             <dt>{{ r.k }}</dt>
             <dd :class="{ live: r.live }">{{ r.v }}</dd>
-          </template>
+          </div>
         </dl>
 
         <div v-if="atmosphere" class="atmo">
@@ -460,22 +460,28 @@ header {
   margin: 0 0 12px;
 }
 .grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
   margin: 0;
   border-top: 1px solid var(--hairline);
 }
-dt,
-dd {
+/* chaque ligne est indépendante : intitulé et valeur prennent leur largeur naturelle, la valeur remplit le reste ;
+   seule une ligne trop longue pour la fiche se replie (une colonne commune s'alignerait sur l'intitulé le plus
+   long et renverrait les valeurs à la ligne) */
+.kv {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
   padding: 8px 0;
   border-bottom: 1px solid var(--hairline);
   font-size: 12px;
 }
 dt {
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--text-3);
-  padding-right: 12px;
 }
 dd {
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   text-align: right;
   color: var(--text-1);
