@@ -5,9 +5,9 @@ import { tr } from '../i18n'
 import { app } from '../state/app'
 
 const root = ref<HTMLElement>()
-/** calques généraux ; ceux des satellites artificiels se règlent dans la fiche de la Terre, la Voie lactée et la
- * qualité dans les réglages */
-const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'landers', 'heliosphere']
+/** calques généraux ; ceux des satellites artificiels se règlent dans la fiche de la Terre, les engins posés dans
+ * celle de Mars, la Voie lactée et la qualité dans les réglages */
+const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'heliosphere']
 
 function onDoc(e: PointerEvent) {
   const el = root.value

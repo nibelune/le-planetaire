@@ -17,6 +17,7 @@ import { markdown } from '../ui/markdown'
 import { distanceKm, duration, formatDate, lightTime, num, periodDays, sci, sig, temperature } from '../ui/format'
 import BodyChildren from './BodyChildren.vue'
 import EarthOrbits from './EarthOrbits.vue'
+import MarsLanders from './MarsLanders.vue'
 import BodyGlyph from './BodyGlyph.vue'
 import Icon from './Icon.vue'
 
@@ -328,6 +329,7 @@ function goParent() {
         <!-- Terre : satellites remarquables, nuage des satellites actifs et ses flottes (réglés ici plutôt que dans les calques),
              avant la liste de ses satellites -->
         <EarthOrbits v-if="def.id === 'earth'" />
+        <MarsLanders v-else-if="def.id === 'mars'" />
         <BodyChildren :def="def" />
       </div>
     </aside>
