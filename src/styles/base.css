@@ -119,7 +119,13 @@ input {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-2);
-  text-shadow: 0 0 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1);
+  /* liseré serré qui découpe les lettres, halo moyen, puis halo large et doux : lisible devant le halo du Soleil,
+     une orbite ou une planète */
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 0 3px rgba(0, 0, 0, 1),
+    0 0 7px rgba(0, 0, 0, 0.95),
+    0 0 14px rgba(0, 0, 0, 0.8);
   transition: color 0.25s var(--ease);
 }
 

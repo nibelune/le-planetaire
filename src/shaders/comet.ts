@@ -49,27 +49,7 @@ void main() {
 }
 `
 
-/** Sprite lumineux générique (coma, halo, marqueurs) — billboard en espace vue. */
-export const SPRITE_VERT = /* glsl */ `
-#include <common>
-#include <logdepthbuf_pars_vertex>
-uniform float uScale;
-uniform float uMinPx;
-uniform vec2 uResolution;
-varying vec2 vP;
-void main() {
-  vP = position.xy;
-  vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-  // taille minimale en pixels
-  float dist = max(-mv.z, 1e-9);
-  float pxPerUnit = uResolution.y / (2.0 * dist / projectionMatrix[1][1]);
-  float scale = max(uScale, uMinPx / pxPerUnit);
-  mv.xy += position.xy * scale;
-  gl_Position = projectionMatrix * mv;
-  #include <logdepthbuf_vertex>
-}
-`
-
+/** Point lumineux (coma, marqueurs), dessiné sur le billboard SPRITE_VERT (shaders/common). */
 export const COMA_FRAG = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>

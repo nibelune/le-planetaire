@@ -1,5 +1,6 @@
 import { AdditiveBlending, Color, Mesh, PlaneGeometry, ShaderMaterial, type Vector2 } from 'three'
-import { COMA_FRAG, SPRITE_VERT } from '../shaders/comet'
+import { COMA_FRAG } from '../shaders/comet'
+import { SPRITE_VERT } from '../shaders/common'
 
 /**
  * Point lumineux tourné vers la caméra, d'une taille minimale à l'écran : représente de loin

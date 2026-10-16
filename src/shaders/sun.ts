@@ -141,18 +141,40 @@ void main() {
 }
 `
 
-/** Halo lointain (le Soleil reste une étoile éclatante vu de Neptune). */
+/**
+ * Halo de chaleur, sur le billboard SPRITE_VERT (taille minimale en pixels) : le Soleil reste une étoile éclatante vu
+ * de Neptune, et son halo vit — respiration lente, rayons qui évoluent, ondes de chaleur qui s'éloignent du disque ;
+ * blanc chaud près du disque, orangé vers le bord.
+ */
 export const GLOW_FRAG = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>
+${NOISE}
 uniform float uIntensity;
-uniform vec3 uColor;
+uniform float uTime;
+uniform float uRadius;
 varying vec2 vP;
+varying float vScale;
 void main() {
   #include <logdepthbuf_fragment>
   float r = length(vP);
-  float g = exp(-r * 9.0) * 1.2 + 0.012 / (r * r * 60.0 + 0.012);
-  g *= smoothstep(1.0, 0.5, r);
-  gl_FragColor = vec4(uColor * g * uIntensity, 1.0);
+  if (r > 1.0) discard;
+  // distance au centre en rayons solaires, et au-delà du disque
+  float rs = r * vScale / max(uRadius, 1e-9);
+  float k = max(rs - 1.0, 0.0);
+  vec2 d = vP / max(r, 1e-4);
+  float t = uTime;
+  // respiration : deux battements lents, incommensurables
+  float breath = 1.0 + 0.06 * sin(t * 0.7) + 0.04 * sin(t * 1.73 + 1.3);
+  // rayons qui évoluent lentement, et ondes de chaleur qui s'éloignent du disque
+  float rays = smoothstep(0.25, 0.8, 0.5 + 0.5 * fbm(vec3(d * 2.4, t * 0.18), 3));
+  float fine = 0.5 + 0.5 * snoise(vec3(d * 8.0, t * 0.35 - rs * 0.4));
+  float waves = 0.5 + 0.5 * sin(rs * 5.0 - t * 1.4);
+  float core = exp(-k * 2.6);
+  float aura = exp(-k * 0.9) * (0.2 + 0.8 * rays) * (0.65 + 0.35 * fine) * (0.75 + 0.25 * waves);
+  float g = (core * 1.0 + aura * 0.65) * breath;
+  vec3 col = mix(vec3(1.0, 0.5, 0.2), vec3(1.0, 0.86, 0.62), core);
+  g *= smoothstep(1.0, 0.55, r);
+  gl_FragColor = vec4(col * g * uIntensity, 1.0);
 }
 `

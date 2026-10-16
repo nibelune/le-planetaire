@@ -13,7 +13,8 @@ import {
 } from 'three'
 import { AU_KM } from '../astro/constants'
 import type { ScaleModel } from '../engine/ScaleModel'
-import { COMA_FRAG, SPRITE_VERT, TAIL_FRAG, TAIL_VERT } from '../shaders/comet'
+import { COMA_FRAG, TAIL_FRAG, TAIL_VERT } from '../shaders/comet'
+import { SPRITE_VERT } from '../shaders/common'
 
 const SEG = 56
 const RAD = 14

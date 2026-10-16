@@ -135,3 +135,29 @@ vec3 blackbody(float t) {
   return pow(c, vec3(2.2));
 }
 `
+
+/**
+ * Billboard d'une taille minimale en pixels (coma, marqueurs, halo du Soleil) ; vScale : demi-largeur effective (u),
+ * pour qui veut situer ses fragments en unités de la scène.
+ */
+export const SPRITE_VERT = /* glsl */ `
+#include <common>
+#include <logdepthbuf_pars_vertex>
+uniform float uScale;
+uniform float uMinPx;
+uniform vec2 uResolution;
+varying vec2 vP;
+varying float vScale;
+void main() {
+  vP = position.xy;
+  vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  // taille minimale en pixels
+  float dist = max(-mv.z, 1e-9);
+  float pxPerUnit = uResolution.y / (2.0 * dist / projectionMatrix[1][1]);
+  float scale = max(uScale, uMinPx / pxPerUnit);
+  vScale = scale;
+  mv.xy += position.xy * scale;
+  gl_Position = projectionMatrix * mv;
+  #include <logdepthbuf_vertex>
+}
+`

@@ -1,6 +1,6 @@
-import { AdditiveBlending, Color, Group, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2 } from 'three'
+import { AdditiveBlending, Group, Mesh, PlaneGeometry, ShaderMaterial, SphereGeometry, Vector2 } from 'three'
 import type { TextureStore } from '../engine/textures'
-import { SPRITE_VERT } from '../shaders/comet'
+import { SPRITE_VERT } from '../shaders/common'
 import { CORONA_FRAG, CORONA_VERT, GLOW_FRAG, SUN_FRAG, SUN_VERT } from '../shaders/sun'
 
 /** Le Soleil : photosphère animée, couronne et halo lointain. */
@@ -44,10 +44,11 @@ export class SunView {
       fragmentShader: GLOW_FRAG,
       uniforms: {
         uScale: { value: 30 },
-        uMinPx: { value: 40 },
+        uMinPx: { value: 90 },
+        uRadius: { value: 1 },
         uResolution: { value: resolution },
         uIntensity: { value: 1 },
-        uColor: { value: new Color(1.0, 0.72, 0.42) },
+        uTime: { value: 0 },
       },
       transparent: true,
       depthWrite: false,
@@ -63,21 +64,29 @@ export class SunView {
     })
   }
 
-  update(radius: number, time: number, camDist: number): void {
+  /**
+   * `radius` : rayon affiché (u), grossi de loin jusqu'à une taille minimale à l'écran ; `apparent` : rayon vrai sur
+   * distance, qui dose granulation, couronne et halo (le grossissement, fonction de la hauteur de la fenêtre, n'y
+   * entre pas).
+   */
+  update(radius: number, apparent: number, time: number): void {
     this.surface.scale.setScalar(radius)
     const t = time
     this.surface.material.uniforms.uTime.value = t
     // détail de granulation atténué quand le disque est petit (évite le scintillement)
-    this.surface.material.uniforms.uDetail.value = Math.min(1, (radius / camDist) * 12)
+    this.surface.material.uniforms.uDetail.value = Math.min(1, apparent * 12)
     const cu = this.corona.material.uniforms
     cu.uTime.value = t
     cu.uRadius.value = radius
     cu.uScale.value = radius * 5
     // le halo lointain prend le relais quand le disque devient petit
-    const apparent = radius / camDist
     const gu = this.glow.material.uniforms
-    gu.uScale.value = radius * 2.2
-    gu.uIntensity.value = Math.min(0.7, 0.08 + 0.0025 / Math.max(apparent, 1e-4))
+    // halo de chaleur : quatre rayons solaires de demi-largeur, au moins 90 px (visible de très loin)
+    gu.uScale.value = radius * 4
+    gu.uRadius.value = radius
+    gu.uTime.value = t
+    // pleine intensité de loin ; de près, il s'efface au profit de la couronne
+    gu.uIntensity.value = 1 - 0.85 * Math.min(1, Math.max(0, (apparent - 0.01) / 0.05))
     // la couronne n'apparaît qu'à proximité ; de loin, le halo prend le relais
     cu.uIntensity.value = Math.min(1, Math.max(0, (apparent - 0.012) / 0.05))
   }

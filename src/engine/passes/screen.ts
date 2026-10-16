@@ -1,9 +1,13 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { BodyNode } from '../BodyNode'
 
-/** Taille minimale à l'écran (px) par type de corps, selon son rayon (km) : rien ne disparaît en vue lointaine. */
+/**
+ * Taille minimale à l'écran (rayon, px) par type de corps, selon son rayon (km) : rien ne disparaît en vue lointaine.
+ * Le Soleil garde toujours plus de deux fois le minimum de Jupiter, et dépasse Saturne et ses anneaux : de loin, les
+ * planètes grossies ne paraissent jamais plus grandes que lui.
+ */
 const MIN_PX: Record<string, (r: number) => number> = {
-  star: () => 0,
+  star: () => 12,
   planet: (r) => 2.6 + 1.5 * Math.log10(1 + r / 2000),
   dwarf: () => 2.0,
   asteroid: () => 1.4,

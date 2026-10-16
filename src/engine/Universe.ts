@@ -356,13 +356,14 @@ export class Universe {
 
   /** Lumières des matériaux physiques (Soleil, appoint depuis la caméra) et photosphère. */
   private updateLights(camPos: Vector3, time: number): void {
-    const sunR = this.sunNode.baseRadius
+    const sun = this.sunNode
     this.sunLight.position.copy(_sunPos)
     this.fillLight.position.copy(camPos)
     this.fillLight.target.position.set(0, 0, 0)
-    if (this.sunNode.sun) {
-      this.sunNode.sun.group.position.copy(_sunPos)
-      this.sunNode.sun.update(sunR, time, Math.max(this.sunNode.camDist, sunR * 1.01))
+    if (sun.sun) {
+      sun.sun.group.position.copy(_sunPos)
+      // disque au rayon affiché (de loin, une taille minimale à l'écran : passes/screen.ts), effets au rayon vrai
+      sun.sun.update(sun.displayRadius, sun.baseRadius / Math.max(sun.camDist, sun.baseRadius * 1.01), time)
     }
   }
 

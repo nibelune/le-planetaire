@@ -214,8 +214,10 @@ export class LabelLayer {
     for (const n of nodes) {
       const huge = n.sr > viewport.h * 0.3
       const inFrame = n.sx > -50 && n.sx < viewport.w + 50 && n.sy > -20 && n.sy < viewport.h + 20
-      // régions (héliosphère) : nommées à part, sur leur enveloppe
-      if (n.kind !== 'region' && !huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && enabled && inFrame) {
+      // régions (héliosphère) : nommées à part, sur leur enveloppe ; calque masqué : seul le nom du corps survolé
+      // (corps ou orbite) apparaît
+      const wanted = enabled || n.id === ids.hovered
+      if (n.kind !== 'region' && !huge && n.occlusion < 0.995 && n.onScreen && n.fade > 0.2 && wanted && inFrame) {
         candidates.push(n)
       } else {
         const l = this.labels.get(n.id)
