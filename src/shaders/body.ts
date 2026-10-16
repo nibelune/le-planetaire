@@ -1,17 +1,50 @@
+import type { ProceduralPreset } from '../data/types'
 import { BUMP, NOISE, SAFE, SHADOWS } from './common'
+
+type Rgb = readonly [number, number, number]
+
+/** Couleur de base de chaque surface procédurale (proceduralSurface, ci-dessous). */
+const PROC_BASE: Record<ProceduralPreset, Rgb> = {
+  rock: [0.36, 0.34, 0.32],
+  'rock-dark': [0.075, 0.068, 0.062],
+  'rock-red': [0.42, 0.25, 0.17],
+  ice: [0.86, 0.88, 0.9],
+  'ice-dirty': [0.6, 0.59, 0.57],
+  sponge: [0.72, 0.66, 0.56],
+  nucleus: [0.045, 0.042, 0.04],
+}
+/** Facteur moyen appliqué à cette couleur par le bruit et les cratères de proceduralSurface (à tenir à jour avec elle). */
+const PROC_MEAN: Record<ProceduralPreset, number> = {
+  rock: 0.83,
+  'rock-dark': 0.8,
+  'rock-red': 0.8,
+  ice: 0.92,
+  'ice-dirty': 0.85,
+  sponge: 0.76,
+  nucleus: 0.89,
+}
+
+/** Albédo moyen d'une surface procédurale : la couleur des petites lunes en rendu en série, celle de leur globe détaillé. */
+export function procAlbedo(p: ProceduralPreset): [number, number, number] {
+  const c = PROC_BASE[p]
+  const k = PROC_MEAN[p]
+  return [c[0] * k, c[1] * k, c[2] * k]
+}
+
+const vec3 = (p: ProceduralPreset) => `vec3(${PROC_BASE[p].map((x) => x.toFixed(4)).join(', ')})`
 
 export const BODY_VERT = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-varying vec3 vObjDir;
+varying vec3 vObjPos;
 varying vec2 vUv;
 varying vec3 vEast;
 varying vec3 vNorth;
 void main() {
   vUv = uv;
-  vObjDir = normalize(position);
+  vObjPos = position;
   vec4 wp = modelMatrix * vec4(position, 1.0);
   vWorldPos = wp.xyz;
   mat3 nm = transpose(inverse(mat3(modelMatrix)));
@@ -45,6 +78,8 @@ uniform int uModel;
 uniform float uBump;
 uniform vec3 uTint;
 uniform int uProc;
+/** forme irrégulière : surface procédurale en texture solide (position 3D) plutôt que selon la direction */
+uniform float uSolid;
 uniform float uSeed;
 uniform vec3 uHaze;
 uniform float uHazeStrength;
@@ -68,7 +103,7 @@ uniform float uCloudShift;
 #endif
 varying vec3 vWorldPos;
 varying vec3 vWorldNormal;
-varying vec3 vObjDir;
+varying vec3 vObjPos;
 varying vec2 vUv;
 varying vec3 vEast;
 varying vec3 vNorth;
@@ -86,24 +121,24 @@ void proceduralSurface(vec3 p, out vec3 albedo, out float h) {
   h = 0.5 + 0.35 * n + 0.12 * n2 - 0.45 * bowl + 0.25 * rim;
   vec3 base;
   if (uProc == 0) { // roche grise
-    base = vec3(0.36, 0.34, 0.32) * (0.85 + 0.35 * n) * (1.0 - 0.25 * bowl + 0.15 * rim);
+    base = ${vec3('rock')} * (0.85 + 0.35 * n) * (1.0 - 0.25 * bowl + 0.15 * rim);
   } else if (uProc == 1) { // carbonée sombre
-    base = vec3(0.075, 0.068, 0.062) * (0.8 + 0.5 * n + 0.2 * n2) * (1.0 - 0.3 * bowl + 0.4 * rim);
+    base = ${vec3('rock-dark')} * (0.8 + 0.5 * n + 0.2 * n2) * (1.0 - 0.3 * bowl + 0.4 * rim);
   } else if (uProc == 2) { // rougeâtre
-    base = vec3(0.42, 0.25, 0.17) * (0.8 + 0.45 * n) * (1.0 - 0.2 * bowl + 0.2 * rim);
+    base = ${vec3('rock-red')} * (0.8 + 0.45 * n) * (1.0 - 0.2 * bowl + 0.2 * rim);
   } else if (uProc == 3) { // glace brillante
     float cracks = 1.0 - smoothstep(0.0, 0.035, abs(snoise(q * 4.0 + n)));
-    base = vec3(0.86, 0.88, 0.9) * (0.92 + 0.12 * n) * (1.0 - 0.18 * bowl + 0.06 * rim) - cracks * vec3(0.12, 0.1, 0.08);
+    base = ${vec3('ice')} * (0.92 + 0.12 * n) * (1.0 - 0.18 * bowl + 0.06 * rim) - cracks * vec3(0.12, 0.1, 0.08);
   } else if (uProc == 4) { // glace sale
-    base = vec3(0.6, 0.59, 0.57) * (0.85 + 0.3 * n) * (1.0 - 0.22 * bowl + 0.1 * rim);
+    base = ${vec3('ice-dirty')} * (0.85 + 0.3 * n) * (1.0 - 0.22 * bowl + 0.1 * rim);
   } else if (uProc == 5) { // éponge (Hypérion)
     vec2 c4 = craters(q, 6.0, uSeed + 11.0);
     vec2 c5 = craters(q, 13.0, uSeed + 13.0);
     float pits = max(max(c4.x, c5.x), bowl);
     h = 0.6 - 0.8 * pits + 0.4 * max(c4.y, c5.y) + 0.1 * n;
-    base = vec3(0.72, 0.66, 0.56) * mix(1.0, 0.35, smoothstep(0.4, 0.95, pits));
+    base = ${vec3('sponge')} * mix(1.0, 0.35, smoothstep(0.4, 0.95, pits));
   } else { // noyau cométaire
-    base = vec3(0.045, 0.042, 0.04) * (0.8 + 0.6 * n) + vec3(0.25) * smoothstep(0.55, 0.75, n2);
+    base = ${vec3('nucleus')} * (0.8 + 0.6 * n) + vec3(0.25) * smoothstep(0.55, 0.75, n2);
   }
   albedo = base * uTint;
 }
@@ -140,7 +175,9 @@ void main() {
     albedo = t.rgb * uTint;
     h = dot(t.rgb, vec3(0.299, 0.587, 0.114));
   } else {
-    proceduralSurface(normalize(vObjDir), albedo, h);
+    // sphère : la direction depuis le centre ; forme irrégulière (lobes d'Arrokoth, patates) : la position elle-même,
+    // car une surface presque alignée sur le rayon y étirerait le motif en stries
+    proceduralSurface(uSolid > 0.5 ? vObjPos : normalize(vObjPos), albedo, h);
   }
 
 #ifdef EARTH

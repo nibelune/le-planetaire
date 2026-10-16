@@ -30,6 +30,23 @@ const PROC_INDEX: Record<ProceduralPreset, number> = {
   nucleus: 6,
 }
 const MODEL_INDEX = { rock: 0, gas: 1, ice: 2, cloud: 3 } as const
+
+/**
+ * Graine du bruit procédural, ramenée sous 1009 : les numéros JPL des petites lunes (jusqu'à 85 052) décaleraient les
+ * coordonnées du bruit au point d'épuiser la précision des flottants 32 bits (relief en escalier, motifs répétés).
+ */
+function shaderSeed(seed: number): number {
+  return seed > 1009 ? seed % 1009 : seed
+}
+
+/**
+ * Allongement d'une petite lune (facteurs des trois axes, tous ≤ 1 : elle garde à peu près sa taille nominale), tiré
+ * de sa graine : le même de loin (rendu en série) et de près (globe détaillé).
+ */
+export function minorStretch(seed: number): [number, number, number] {
+  const rnd = mulberry(seed * 104729 + 7)
+  return [1, 0.62 + 0.3 * rnd(), 0.72 + 0.25 * rnd()]
+}
 const _north = new Vector3()
 
 /** cartes complémentaires de la Terre */
@@ -78,19 +95,76 @@ export function potatoGeometry(seed: number, segments = 72, amp = 0.16): BufferG
     pos.setXYZ(i, p.x * r, p.y * r, p.z * r)
   }
   g.computeVertexNormals()
+  weldNormals(g)
   return g
 }
 
-/** Binaire de contact (Arrokoth) : deux lobes aplatis soudés. */
+/**
+ * Moyenne des normales des sommets confondus : la sphère de départ double ceux du méridien d'origine (coordonnées de
+ * texture 0 et 1) et des pôles ; une fois la forme déformée, leurs normales calculées d'un seul côté laissaient une
+ * couture d'ombrage.
+ */
+function weldNormals(g: BufferGeometry): void {
+  const pos = g.getAttribute('position')
+  const nor = g.getAttribute('normal')
+  const groups = new Map<string, number[]>()
+  // arrondi entier et non toFixed : sur le méridien d'origine, z vaut 0 d'un côté et -1e-16 de l'autre (« -0.00000 »),
+  // alors que Math.round ramène -0 à « 0 »
+  const q = (v: number) => Math.round(v * 1e5)
+  for (let i = 0; i < pos.count; i++) {
+    const key = `${q(pos.getX(i))},${q(pos.getY(i))},${q(pos.getZ(i))}`
+    const list = groups.get(key)
+    if (list) list.push(i)
+    else groups.set(key, [i])
+  }
+  const n = new Vector3()
+  const t = new Vector3()
+  for (const list of groups.values()) {
+    if (list.length < 2) continue
+    n.set(0, 0, 0)
+    for (const i of list) n.add(t.fromBufferAttribute(nor, i))
+    n.normalize()
+    for (const i of list) nor.setXYZ(i, n.x, n.y, n.z)
+  }
+  nor.needsUpdate = true
+}
+
+/** Petite lune vue de près : une patate propre à chacune (graine = son numéro JPL), allongée comme les petits corps. */
+function minorGeometry(seed: number, R: number): BufferGeometry {
+  const g = potatoGeometry(seed, 80, R < 30 ? 0.22 : 0.14)
+  g.scale(...minorStretch(seed))
+  return g
+}
+
+/** Rayon englobant d'une forme (unités du rayon moyen), étirement du maillage (sx, sy, sz) compris. */
+function boundingFactor(g: BufferGeometry, sx: number, sy: number, sz: number): number {
+  const p = g.getAttribute('position')
+  let m = 0
+  for (let i = 0; i < p.count; i++) m = Math.max(m, Math.hypot(p.getX(i) * sx, p.getY(i) * sy, p.getZ(i) * sz))
+  return m
+}
+
+/**
+ * Binaire de contact (Arrokoth) : deux lobes aplatis soudés par un col étroit. Leurs demi-axes sont ceux mesurés par
+ * New Horizons — Wenu 21 × 7 × 20 km, Weeyo 15 × 10 × 15 km (x le long des lobes, y le pôle) — rapportés à ceux de
+ * l'ensemble (18 × 5 × 10 km). La boîte englobante est ensuite ramenée à [-1, 1] sur chaque axe : étiré par les
+ * demi-axes déclarés du corps, le maillage en a exactement les dimensions (aplatissement compris, compté une fois).
+ */
 function contactBinaryGeometry(seed: number): BufferGeometry {
-  const a = potatoGeometry(seed, 64, 0.06)
-  a.scale(1.0, 0.55, 0.9)
-  a.translate(-0.42, 0, 0)
-  const b = potatoGeometry(seed + 1, 64, 0.06)
-  b.scale(0.72, 0.62, 0.72)
-  b.translate(0.62, 0, 0)
-  const m = mergeGeometries([a.toNonIndexed(), b.toNonIndexed()])!
-  m.computeVertexNormals()
+  const wenu = potatoGeometry(seed, 128, 0.06)
+  wenu.scale(10.5 / 18, 3.5 / 5, 10 / 10)
+  wenu.translate(-0.36, 0, 0)
+  const weeyo = potatoGeometry(seed + 1, 128, 0.06)
+  weeyo.scale(7.5 / 18, 5 / 5, 7.5 / 10)
+  weeyo.translate(0.52, 0, 0)
+  // maillages indexés : chaque lobe garde ses normales lissées (et soudées), transformées avec lui
+  const m = mergeGeometries([wenu, weeyo])!
+  m.computeBoundingBox()
+  const box = m.boundingBox!
+  const c = box.getCenter(new Vector3())
+  const size = box.getSize(new Vector3())
+  m.translate(-c.x, -c.y, -c.z)
+  m.scale(2 / size.x, 2 / size.y, 2 / size.z)
   return m
 }
 
@@ -111,7 +185,10 @@ export class BodyView {
   clouds?: Mesh<BufferGeometry, ShaderMaterial>
   rings?: Mesh<BufferGeometry, ShaderMaterial>
   ringTex?: Texture
-  /** rayon équatorial / rayon moyen */
+  /**
+   * rayon équatorial / rayon moyen, et pour les formes irrégulières rayon englobant / rayon moyen (bosses comprises :
+   * distance minimale de la caméra, taille des ombres portées)
+   */
   readonly eqFactor: number
   private mapId?: string
   private readonly bumpBase: number
@@ -126,16 +203,18 @@ export class BodyView {
   ) {
     const R = def.radiusKm
     const radii = def.radii ?? [R, R, R]
-    this.eqFactor = Math.max(radii[0], radii[2]) / R
     const shape = def.surface.shape ?? 'sphere'
     const geo =
       shape === 'potato'
-        ? potatoGeometry(def.surface.seed ?? 1, def.kind === 'moon' && !def.major ? 32 : 80, R < 30 ? 0.22 : 0.12)
+        ? def.kind === 'moon' && !def.major
+          ? minorGeometry(def.surface.seed ?? 1, R)
+          : potatoGeometry(def.surface.seed ?? 1, 80, R < 30 ? 0.22 : 0.12)
         : shape === 'contact-binary'
           ? contactBinaryGeometry(def.surface.seed ?? 1)
           : def.major && (def.kind === 'planet' || def.kind === 'dwarf' || R > 400)
             ? sphere()
             : lowSphere()
+    this.eqFactor = shape === 'sphere' ? Math.max(radii[0], radii[2]) / R : boundingFactor(geo, radii[0] / R, radii[1] / R, radii[2] / R)
 
     const isEarth = def.id === 'earth'
     const map = def.surface.map ? store.get(def.surface.map) : null
@@ -159,7 +238,8 @@ export class BodyView {
         uBump: { value: 0 },
         uTint: { value: new Color(...tint) },
         uProc: { value: PROC_INDEX[def.surface.procedural ?? 'rock'] },
-        uSeed: { value: def.surface.seed ?? 1 },
+        uSolid: { value: shape === 'sphere' ? 0 : 1 },
+        uSeed: { value: shaderSeed(def.surface.seed ?? 1) },
         uHaze: { value: new Color(...(def.atmosphere?.haze ?? [1, 1, 1])) },
         uHazeStrength: { value: def.atmosphere?.hazeStrength ?? 0 },
         uRadiusWorld: { value: 1 },

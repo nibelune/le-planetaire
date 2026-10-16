@@ -12,7 +12,7 @@ import { landerSince } from '../astro/surface'
 import { LANDERS } from './landers'
 import { SATELLITES } from './satellites'
 import { SPACECRAFT } from './spacecraft'
-import type { BodyDef } from './types'
+import type { BodyDef, SurfaceDef } from './types'
 
 interface JplMoon {
   id: string
@@ -133,6 +133,23 @@ function heliocentricOrbit(sb: SmallBody): Orbit {
   }
 }
 
+/**
+ * Surface procédurale d'une petite lune sans carte, d'après sa famille (couleurs et albédos mesurés) : petites lunes
+ * intérieures de Saturne glacées et claires, celles d'Uranus et de Neptune très sombres (albédo ~0,07 à 0,1, comme
+ * leurs anneaux) ; groupe gaulois de Saturne et irréguliers d'Uranus rougeâtres, groupe inuit rouge clair, groupe
+ * nordique sombre comme Phœbé, groupe de Carmé légèrement rouge ; ailleurs roche grise, sombre si l'orbite est
+ * rétrograde.
+ */
+function minorSurface(m: JplMoon): Pick<SurfaceDef, 'procedural' | 'tint'> {
+  if (m.parent === 'saturn' && (m.group === 'inner' || m.group === 'regular')) return { procedural: 'ice-dirty' }
+  if (m.group === 'inner' && (m.parent === 'uranus' || m.parent === 'neptune')) return { procedural: 'rock-dark', tint: [1.4, 1.4, 1.4] }
+  if (m.group === 'gallic' || (m.parent === 'uranus' && m.group === 'irregular')) return { procedural: 'rock-red' }
+  if (m.group === 'inuit') return { procedural: 'rock-red', tint: [1.3, 1.15, 1.05] }
+  if (m.group === 'norse') return { procedural: 'rock-dark' }
+  if (m.group === 'carme') return { procedural: 'rock-red', tint: [0.85, 0.85, 0.85] }
+  return { procedural: m.retrograde ? 'rock-dark' : 'rock' }
+}
+
 function buildCatalog(): BodyDef[] {
   const defs: BodyDef[] = [SUN, ...PLANETS]
   const small = smallJson as SmallBody[]
@@ -233,12 +250,7 @@ function buildCatalog(): BodyDef[] {
         : regular
           ? { type: 'synchronous' }
           : { type: 'iau', ra: (m.code * 53) % 360, dec: ((m.code * 29) % 160) - 80, W0: m.code, Wd: 360 / (0.2 + ((m.code * 7) % 30) / 24) },
-      surface: cfg?.surface ?? {
-        model: 'rock',
-        procedural: m.group === 'inner' && m.parent !== 'jupiter' ? 'ice-dirty' : m.retrograde ? 'rock-dark' : 'rock',
-        shape: 'potato',
-        seed: m.code,
-      },
+      surface: cfg?.surface ?? { model: 'rock', ...minorSurface(m), shape: 'potato', seed: m.code },
       atmosphere: cfg?.atmosphere,
       group: m.group,
       retrograde: m.retrograde,

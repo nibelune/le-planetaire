@@ -1,6 +1,8 @@
-import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3, type BufferGeometry } from 'three'
-import { NOISE } from '../shaders/common'
+import { Color, InstancedBufferAttribute, InstancedMesh, Matrix4, Quaternion, ShaderMaterial, Vector3, Vector4, type BufferGeometry } from 'three'
+import { NOISE, SHADOWS } from '../shaders/common'
 import { potatoGeometry } from './BodyView'
+
+type Vec3 = [number, number, number]
 
 const VERT = /* glsl */ `
 #include <common>
@@ -18,7 +20,11 @@ void main() {
   mat4 m = modelMatrix * instanceMatrix;
   vec4 wp = m * vec4(position, 1.0);
   vWorldPos = wp.xyz;
-  vNormalW = normalize(mat3(m) * normal);
+  // échelle non uniforme (lune allongée) : la normale se transforme par l'inverse de l'échelle, retrouvée par la
+  // longueur des colonnes de la matrice
+  mat3 m3 = mat3(m);
+  vec3 s2 = vec3(dot(m3[0], m3[0]), dot(m3[1], m3[1]), dot(m3[2], m3[2]));
+  vNormalW = normalize(m3 * (normal / max(s2, vec3(1e-30))));
   gl_Position = projectionMatrix * viewMatrix * wp;
   #include <logdepthbuf_vertex>
 }
@@ -27,8 +33,12 @@ const FRAG = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_fragment>
 ${NOISE}
+${SHADOWS}
 uniform vec3 uSunPos;
 uniform float uLight;
+uniform float uSunAngR;
+/** planète : position et rayon (rayon nul : pas d'ombre) */
+uniform vec4 uOcc;
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying vec3 vObj;
@@ -43,8 +53,9 @@ void main() {
   float mu = max(dot(N, V), 0.0);
   float ls = 2.0 * mu0 / (mu0 + mu + 1e-4);
   float n = snoise(vObj * 3.0 + vColor * 10.0);
-  vec3 albedo = vColor * (0.8 + 0.3 * n);
-  gl_FragColor = vec4(albedo * mix(mu0, ls, 0.5) * uLight + albedo * 0.004, vFade);
+  vec3 albedo = vColor * (1.0 + 0.2 * n);
+  float sh = uOcc.w > 0.0 ? sphereOcclusion(vWorldPos, L, uSunAngR, uOcc) : 1.0;
+  gl_FragColor = vec4(albedo * mix(mu0, ls, 0.5) * sh * uLight + albedo * 0.004, vFade);
 }
 `
 
@@ -60,12 +71,19 @@ export class MinorMoons {
   constructor(
     readonly parentId: string,
     readonly ids: string[],
-    colors: [number, number, number][],
+    colors: Vec3[],
+    /** allongement de chaque lune (le même que celui de son globe détaillé) */
+    private stretches: Vec3[],
   ) {
     const mat = new ShaderMaterial({
       vertexShader: VERT,
       fragmentShader: FRAG,
-      uniforms: { uSunPos: { value: new Vector3() }, uLight: { value: 1 } },
+      uniforms: {
+        uSunPos: { value: new Vector3() },
+        uLight: { value: 1 },
+        uSunAngR: { value: 0.001 },
+        uOcc: { value: new Vector4() },
+      },
     })
     this.mesh = new InstancedMesh(potatoGeometry(parentId.length * 31 + 7, 24, 0.25), mat, ids.length)
     this.mesh.frustumCulled = false
@@ -79,7 +97,9 @@ export class MinorMoons {
   /** Met à jour une instance (position relative à l'origine, rotation, rayon affiché, opacité 0 → 1). */
   set(k: number, pos: Vector3, quat: Quaternion, radius: number, opacity: number): void {
     const visible = opacity > 0.003
-    this.s.setScalar(visible ? radius : 0)
+    const st = this.stretches[k]
+    if (visible) this.s.set(st[0] * radius, st[1] * radius, st[2] * radius)
+    else this.s.setScalar(0)
     this.m.compose(pos, quat, this.s)
     this.mesh.setMatrixAt(k, this.m)
     const a = visible ? Math.min(1, opacity) : 1
@@ -87,7 +107,8 @@ export class MinorMoons {
     if (a < 0.999) this.fading = true
   }
 
-  commit(sunPos: Vector3, light: number): void {
+  /** Fin de l'image : éclairage (intensité, diamètre apparent du Soleil) et ombre de la planète (`occR` nul : aucune). */
+  commit(sunPos: Vector3, light: number, sunAngR: number, occPos: Vector3, occR: number): void {
     // rendu transparent seulement pendant un fondu
     const mat = this.mesh.material
     if (mat.transparent !== this.fading) {
@@ -97,7 +118,10 @@ export class MinorMoons {
     this.fading = false
     this.fade.needsUpdate = true
     this.mesh.instanceMatrix.needsUpdate = true
-    this.mesh.material.uniforms.uSunPos.value.copy(sunPos)
-    this.mesh.material.uniforms.uLight.value = light
+    const u = this.mesh.material.uniforms
+    u.uSunPos.value.copy(sunPos)
+    u.uLight.value = light
+    u.uSunAngR.value = sunAngR
+    u.uOcc.value.set(occPos.x, occPos.y, occPos.z, occR)
   }
 }

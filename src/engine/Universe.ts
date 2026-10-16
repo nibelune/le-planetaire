@@ -7,7 +7,8 @@ import { CATALOG } from '../data/catalog'
 import { LANDER_BY_ID } from '../data/landers'
 import { SATELLITES } from '../data/satellites'
 import type { BodyDef } from '../data/types'
-import { BodyView, type BodyShading } from '../objects/BodyView'
+import { BodyView, minorStretch, type BodyShading } from '../objects/BodyView'
+import { procAlbedo } from '../shaders/body'
 import { CometView } from '../objects/CometView'
 import { LanderView } from '../objects/LanderView'
 import { MinorMoons } from '../objects/MinorMoons'
@@ -30,6 +31,7 @@ import type { TextureStore } from './textures'
 const _v = new Vector3()
 const _w = new Vector3()
 const _sunPos = new Vector3()
+const _occ = new Vector3()
 
 /**
  * L'univers simulé : graphe des corps, éphémérides (double précision), positions affichées (compression),
@@ -161,6 +163,7 @@ export class Universe {
         parent,
         list.map((n) => n.id),
         list.map((n) => minorColor(n.def)),
+        list.map((n) => minorStretch(n.def.surface.seed ?? 1)),
       )
       list.forEach((n, k) => (n.minor = { group: g, index: k }))
       this.minorGroups.set(parent, g)
@@ -328,17 +331,20 @@ export class Universe {
     this.updateLights(camera.position, time)
     this.updateCrafts(ctx)
     for (const n of this.nodes) {
+      if (n.minor) this.detailMinor(n, ctx)
       if (n.view) this.updateBodyView(n, ctx)
       if (n.minor) {
         _v.copy(n.display).sub(origin)
-        if (n.fade > 0.003) bodyOrientation(n.def, jd, n.rel, n.quat)
-        n.minor.group.set(n.minor.index, _v, n.quat, n.displayRadius, n.fade)
+        // globe détaillé : orientation déjà calculée par updateBodyView
+        if (n.fade > 0.003 && !n.view) bodyOrientation(n.def, jd, n.rel, n.quat)
+        // vue de près, la petite lune a son propre globe : son instance s'efface (fondu enchaîné, sans creux)
+        n.minor.group.set(n.minor.index, _v, n.quat, n.displayRadius, n.fade * Math.min(1, 2 * (1 - n.detail)))
       }
       if (n.comet) n.comet.update(n.helio, n.vel, n.display, origin, scale, time, n.fade)
       if (n.sat) this.updateSatellite(n, ctx)
       if (n.lander) this.updateLander(n, ctx)
     }
-    for (const g of this.minorGroups.values()) g.commit(_sunPos, 1)
+    for (const [parentId, g] of this.minorGroups) this.commitMinor(g, this.byId.get(parentId)!, origin)
     this.updateSwarm(ctx)
     this.orbits.update(this.nodes, this.byId, ctx, this.systemWeight)
   }
@@ -412,6 +418,46 @@ export class Universe {
     }
   }
 
+  /**
+   * Petite lune vue de près (plus de DETAIL_PX de rayon à l'écran, ou suivie) : elle quitte le rendu en série pour un
+   * globe détaillé — sa forme propre, sa surface procédurale (cratères, régolithe, relief) —, créé à la demande et
+   * libéré une fois redevenue petite (écart entre les deux seuils : pas de va-et-vient). Le passage de l'un à l'autre
+   * se fait en fondu enchaîné.
+   */
+  private detailMinor(n: BodyNode, ctx: FrameContext): void {
+    const focus = n.id === this.focusId
+    const { w, h } = ctx.viewport
+    // dans le champ (disque compris) : pas de globe construit pour une lune hors de vue ou derrière la caméra
+    const inView = n.inFront && n.sx > -n.sr && n.sx < w + n.sr && n.sy > -n.sr && n.sy < h + n.sr
+    if (n.fade > 0.003 && (focus ? n.sr > 3 : n.sr > DETAIL_PX && inView)) n.detailWanted = true
+    else if (n.fade <= 0.003 || (n.sr < DETAIL_PX * 0.6 && !focus)) n.detailWanted = false
+    if (n.detailWanted && !n.view) {
+      n.view = new BodyView(n.def, this.store)
+      this.root.add(n.view.group)
+    }
+    if (!n.view) return
+    n.detail = Math.min(1, Math.max(0, n.detail + (n.detailWanted ? ctx.dt : -ctx.dt) / DETAIL_FADE_S))
+    if (n.detail === 0 && !n.detailWanted) {
+      this.root.remove(n.view.group)
+      n.view.dispose()
+      n.view = undefined
+    }
+  }
+
+  /**
+   * Éclairage des petites lunes d'une planète en rendu en série, le même que celui de leurs globes détaillés (le
+   * fondu de l'un à l'autre ne change pas leur luminosité) : intensité selon la distance au Soleil — celle de la
+   * planète, commune à toutes — et ombre de la planète.
+   */
+  private commitMinor(g: MinorMoons, parent: BodyNode, origin: Vector3): void {
+    const rSun = Math.max(parent.helio.length(), 1)
+    const light = Math.min(1.6, Math.max(0.5, Math.pow(rSun / AU_KM, -0.3)))
+    // planète gonflée (vue lointaine) : pas d'ombre, comme pour les globes (passes/eclipses.ts)
+    const shadow = parent.displayRadius <= parent.baseRadius * 1.05
+    _occ.copy(parent.display).sub(origin)
+    g.commit(_sunPos, light, Math.min(0.5, SUN_RADIUS_KM / rSun), _occ, shadow ? parent.baseRadius * (parent.view?.eqFactor ?? 1) : 0)
+  }
+
   /** Globe d'un corps majeur : position, orientation, éclairage et éclipses. */
   private updateBodyView(n: BodyNode, ctx: FrameContext): void {
     const v = n.view!
@@ -420,7 +466,8 @@ export class Universe {
     if (!vis) return
     // au-delà de quelques pixels, la vignette ne suffit plus : la carte 2k est demandée
     if (n.sr > 10 || n.id === this.focusId) v.requestLo()
-    v.setOpacity(Math.min(1, n.fade))
+    // petite lune : fondu enchaîné avec son instance (chacun opaque sur la moitié du fondu : pas de creux)
+    v.setOpacity(Math.min(1, n.fade) * (n.minor ? Math.min(1, 2 * n.detail) : 1))
     v.group.position.copy(n.display).sub(ctx.origin)
     bodyOrientation(n.def, ctx.jd, n.rel, n.quat)
     v.group.quaternion.copy(n.quat)
@@ -538,6 +585,10 @@ export class Universe {
 /** Durée (s) du fondu d'apparition ou d'effacement d'un système (petites lunes, écheveau d'orbites). */
 const SYSTEM_FADE_S = 0.8
 
+/** Rayon à l'écran (px) au-delà duquel une petite lune passe au rendu détaillé, et durée (s) du fondu enchaîné. */
+const DETAIL_PX = 8
+const DETAIL_FADE_S = 0.4
+
 /** Tolérance (pixels CSS) et opacité minimale d'un tracé cliquable. */
 const PATH_PICK_PX = 6
 const PATH_MIN_ALPHA = 0.03
@@ -551,10 +602,9 @@ function lighten(hex: string): string {
   return `#${((m(r) << 16) | (m(g) << 8) | m(b)).toString(16).padStart(6, '0')}`
 }
 
+/** Couleur d'une petite lune dans le rendu en série (vue lointaine) : l'albédo moyen de son globe détaillé. */
 function minorColor(d: BodyDef): [number, number, number] {
-  const seed = (d.id.length * 131 + d.id.charCodeAt(0) * 17) % 100
-  const v = 0.08 + (seed / 100) * 0.12
-  if (d.surface.procedural === 'ice-dirty') return [0.5 + v, 0.5 + v, 0.5 + v]
-  if (d.retrograde) return [v * 0.9, v * 0.85, v * 0.8]
-  return [v * 1.4, v * 1.25, v * 1.1]
+  const a = procAlbedo(d.surface.procedural ?? 'rock')
+  const t = d.surface.tint ?? [1, 1, 1]
+  return [a[0] * t[0], a[1] * t[1], a[2] * t[2]]
 }

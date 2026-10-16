@@ -54,6 +54,10 @@ export class BodyNode {
   sat?: SatelliteView
   lander?: LanderView
   minor?: { group: MinorMoons; index: number }
+  /** petite lune : globe détaillé voulu (assez grande à l'écran) */
+  detailWanted = false
+  /** petite lune : part du globe détaillé dans le fondu avec le rendu en série (0 → 1) */
+  detail = 0
 
   constructor(
     readonly def: BodyDef,
