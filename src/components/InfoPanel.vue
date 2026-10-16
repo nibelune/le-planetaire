@@ -13,8 +13,10 @@ import { LANDER_BY_ID } from '../data/landers'
 import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
 import { category, description } from '../ui/bodyInfo'
+import { markdown } from '../ui/markdown'
 import { distanceKm, duration, formatDate, lightTime, num, periodDays, sci, sig, temperature } from '../ui/format'
 import BodyChildren from './BodyChildren.vue'
+import EarthOrbits from './EarthOrbits.vue'
 import BodyGlyph from './BodyGlyph.vue'
 import Icon from './Icon.vue'
 
@@ -224,6 +226,7 @@ const atmosphere = computed(() => {
 })
 
 const desc = computed(() => (def.value ? description(def.value, app.lang) : null))
+const descHtml = computed(() => (desc.value ? markdown(desc.value) : ''))
 const cat = computed(() => (def.value ? category(def.value, app.lang) : ''))
 const parent = computed(() => (def.value?.parent && def.value.parent !== 'sun' ? BODY_BY_ID.get(def.value.parent) : null))
 const outOfRange = computed(() => {
@@ -265,6 +268,8 @@ function focus() {
 function close() {
   app.ui.infoOpen = false
 }
+/** Nom de l'astre parent dans « Revenir à … » (« la Terre » en français). */
+const parentName = computed(() => (parent.value?.id === 'earth' && app.lang === 'fr' ? 'la Terre' : (parent.value?.name[app.lang] ?? '')))
 function goParent() {
   if (parent.value) engineRef.value?.focus(parent.value.id)
 }
@@ -277,7 +282,10 @@ function goParent() {
         <div class="eyebrow cat">{{ cat }}</div>
         <h2 class="display title">{{ def.name[app.lang] }}</h2>
         <div v-if="def.designation && def.kind !== 'moon'" class="desig">{{ def.designation }}</div>
-        <button v-if="parent" class="parent" @click="goParent">↖ {{ parent.name[app.lang] }}</button>
+        <!-- retour à l'astre parent : une pastille bien visible, qu'on reconnaît comme cliquable -->
+        <button v-if="parent" class="parent" :title="tr.backTo(parentName)" @click="goParent">
+          <Icon name="chevron" :size="10" class="back" />{{ parent.name[app.lang] }}
+        </button>
         <div class="actions">
           <button class="icon-btn" :title="tr.focus" :aria-label="tr.focus" @click="focus"><Icon name="target" :size="17" /></button>
           <button class="icon-btn" :title="tr.close" :aria-label="tr.close" @click="close"><Icon name="close" :size="17" /></button>
@@ -285,7 +293,8 @@ function goParent() {
       </header>
 
       <div class="scroll content">
-        <p v-if="desc" class="desc display">{{ desc }}</p>
+        <!-- texte de la fiche, en Markdown restreint (src/ui/markdown.ts : HTML échappé, quelques formes seulement) -->
+        <div v-if="descHtml" class="desc display" v-html="descHtml" />
         <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander' && def.kind !== 'region'" class="size" :def="def" />
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
         <button v-if="passage" class="travel" @click="goPassage">
@@ -313,6 +322,9 @@ function goParent() {
         </div>
 
         <!-- satellites (et, pour la Terre et Mars, satellites artificiels et engins posés) : de quoi les visiter -->
+        <!-- Terre : satellites remarquables, nuage des satellites actifs et ses flottes (réglés ici plutôt que dans les calques),
+             avant la liste de ses satellites -->
+        <EarthOrbits v-if="def.id === 'earth'" />
         <BodyChildren :def="def" />
       </div>
     </aside>
@@ -359,10 +371,13 @@ function goParent() {
   right: var(--gutter);
   top: 84px;
   bottom: 112px;
-  width: 340px;
+  /* un tiers de la largeur de l'écran, sans descendre sous 340 px ni dépasser 720 px (lignes de texte lisibles) */
+  width: clamp(340px, 33.333vw, 720px);
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* clip et non hidden : le panneau lui-même ne défile jamais (un focus à l'intérieur ne doit pas le décaler) ;
+     seul son contenu défile */
+  overflow: clip;
   z-index: 10;
 }
 header {
@@ -390,14 +405,28 @@ header {
   color: var(--text-3);
 }
 .parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
   margin-top: 8px;
-  font-size: 11px;
+  padding: 2px 9px 2px 5px;
+  border-radius: 999px;
+  border: 1px solid var(--hairline-strong);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 10px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
 }
 .parent:hover {
   color: var(--gold);
+  border-color: rgba(216, 182, 115, 0.55);
+  background: var(--gold-soft);
+}
+/* flèche vers la gauche : retour */
+.parent .back {
+  transform: rotate(180deg);
 }
 .actions {
   position: absolute;
@@ -437,7 +466,39 @@ header {
 }
 /* lettrine sur deux lignes : sommet aligné sur les capitales de la première ligne,
    base sur la ligne de base de la seconde */
-.desc::first-letter {
+/* paragraphes, listes, emphases et liens du Markdown */
+.desc :deep(p) {
+  margin: 0 0 0.75em;
+}
+.desc :deep(p:last-child),
+.desc :deep(ul:last-child) {
+  margin-bottom: 0;
+}
+.desc :deep(ul) {
+  margin: 0 0 0.75em;
+  padding-left: 1.1em;
+}
+.desc :deep(li) {
+  margin: 0.15em 0;
+}
+.desc :deep(li::marker) {
+  color: var(--gold);
+}
+.desc :deep(strong) {
+  font-weight: 700;
+  color: var(--text-1);
+}
+.desc :deep(a) {
+  color: var(--gold);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(216, 182, 115, 0.35);
+  transition: border-color 0.2s;
+}
+.desc :deep(a:hover) {
+  border-bottom-color: var(--gold);
+}
+/* lettrine : première lettre du premier paragraphe */
+.desc :deep(p:first-child)::first-letter {
   -webkit-initial-letter: 2;
   initial-letter: 2;
   font-weight: 800;
@@ -447,7 +508,7 @@ header {
 /* repli (Firefox) : hauteur de capitale = interligne + hauteur de capitale du texte
    (Nunito : capitale 0,705 em ; 1,62 × 14,5 px + 0,705 × 14,5 px ≈ 33,7 px → 3,3 em) */
 @supports not ((initial-letter: 2) or (-webkit-initial-letter: 2)) {
-  .desc::first-letter {
+  .desc :deep(p:first-child)::first-letter {
     float: left;
     font-size: 3.3em;
     line-height: 0.78;

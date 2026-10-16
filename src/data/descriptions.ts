@@ -1,6 +1,10 @@
 import type { Localized } from "./types";
 
-/** Textes des fiches de l'atlas (FR / EN). */
+/**
+ * Textes des fiches de l'atlas (FR / EN), en Markdown restreint (rendu par src/ui/markdown.ts) :
+ * paragraphes séparés par une ligne vide ("…\n\n…"), listes à puces ("- "), **gras**, *italique* ou _italique_,
+ * liens [texte](https://…). Tout autre balisage est affiché tel quel.
+ */
 export const DESCRIPTIONS: Record<string, Localized> = {
   sun: {
     fr: "Le Soleil est une étoile parfaitement banale, une naine jaune de type G2V, et c'est une excellente nouvelle : les étoiles banales vivent longtemps et sans histoires. À lui seul, il concentre 99,86 % de la masse du système solaire ; les planètes, nous compris, ne sont que les miettes du festin. En son cœur, à 15 millions de degrés, il fusionne chaque seconde quelque 600 millions de tonnes d'hydrogène en hélium et convertit au passage environ 4 millions de tonnes de matière en énergie, exactement comme le prévoit E = mc². La lumière née au centre met des dizaines de milliers d'années à se frayer un chemin jusqu'à la surface, ballottée de particule en particule, puis seulement 8 minutes et 20 secondes pour traverser l'espace jusqu'à nous. Quand vous regardez le Soleil (avec des lunettes adaptées, jamais à l'œil nu !), vous le voyez donc tel qu'il était il y a un peu plus de huit minutes. Âgé de 4,6 milliards d'années, il est à peu près à la moitié de sa vie : rien ne presse.",

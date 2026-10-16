@@ -515,3 +515,25 @@ describe('Barre de chargement', () => {
     }
   })
 })
+
+describe('Markdown des fiches', () => {
+  it('rend paragraphes, listes, emphases et liens, et échappe tout le reste', async () => {
+    const { markdown } = await import('../src/ui/markdown')
+    expect(markdown('Un texte.')).toBe('<p>Un texte.</p>')
+    expect(markdown('Premier\nsuite\n\nSecond')).toBe('<p>Premier suite</p><p>Second</p>')
+    expect(markdown('La sonde **Voyager 2** et *Cassini*, _Huygens_.')).toBe(
+      '<p>La sonde <strong>Voyager 2</strong> et <em>Cassini</em>, <em>Huygens</em>.</p>',
+    )
+    expect(markdown('- Io\n- Europe')).toBe('<ul><li>Io</li><li>Europe</li></ul>')
+    // liens : web et courriel acceptés, ouverts à part ; un « _ » d'adresse n'est pas de l'italique
+    expect(markdown('[NASA](https://science.nasa.gov/a_b_c)')).toBe(
+      '<p><a href="https://science.nasa.gov/a_b_c" target="_blank" rel="noopener noreferrer">NASA</a></p>',
+    )
+    expect(markdown('[écrire](mailto:a@b.fr)')).toContain('href="mailto:a@b.fr"')
+    // sécurité : pas de HTML injecté, pas de lien javascript:
+    expect(markdown('<img src=x onerror=alert(1)>')).toBe('<p>&lt;img src=x onerror=alert(1)&gt;</p>')
+    expect(markdown('[piège](javascript:alert(1))')).not.toContain('<a')
+    // une astérisque isolée (3 * 4) ou un mot_composé restent tels quels
+    expect(markdown('3 * 4 = 12 et snake_case')).toBe('<p>3 * 4 = 12 et snake_case</p>')
+  })
+})

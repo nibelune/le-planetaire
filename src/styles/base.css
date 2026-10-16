@@ -342,3 +342,52 @@ input {
     bottom: calc(var(--gutter) + 72px + env(safe-area-inset-bottom, 0px));
   }
 }
+
+/* interrupteur (menu Calques, fiche de la Terre) : <label class="switch"><span>…</span><input type="checkbox" /><i /></label> ;
+   la case cachée se place dans l'interrupteur même : rangée ailleurs, son focus ferait défiler le panneau parent */
+.switch {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 0;
+  font-size: 13px;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.switch i {
+  position: relative;
+  width: 30px;
+  height: 17px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  transition: background 0.25s;
+  flex: none;
+}
+.switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--text-2);
+  transition: transform 0.3s var(--ease), background 0.25s;
+}
+.switch input:checked + i {
+  background: var(--gold-soft);
+}
+.switch input:checked + i::after {
+  transform: translateX(13px);
+  background: var(--gold);
+}
+.switch input:focus-visible + i {
+  outline: 1px solid var(--gold);
+  outline-offset: 2px;
+}

@@ -9,7 +9,7 @@ import { setOfficialTracks } from '../astro/surface'
 import { fetchOk } from '../data/load'
 import { SimClock } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
-import type { Lang, Localized } from '../data/types'
+import type { Lang } from '../data/types'
 import { Belts } from '../objects/Belts'
 import { Constellations } from '../objects/Constellations'
 import { Heliosphere } from '../objects/Heliosphere'
@@ -50,7 +50,7 @@ export type Quality = 'high' | 'medium'
 
 export type ScaleInfo =
   | { kind: 'linear'; kmPerPx: number; atlas: boolean }
-  | { kind: 'ruler'; unit: 'au' | 'Mkm'; center: string; centerName: Localized; ticks: RulerTick[] }
+  | { kind: 'ruler'; unit: 'au' | 'Mkm'; center: string; ticks: RulerTick[] }
 
 const _sunOffset = new Vector3()
 
@@ -463,8 +463,8 @@ export class Engine {
   /**
    * Indication d'échelle de la vue courante, à la profondeur du corps suivi :
    * barre linéaire là où les distances sont vraies (mode réel, ou proportions vraies ×X du mode atlas),
-   * sinon règle graduée non linéaire depuis le centre de la compression (planète ou Soleil).
-   * Null pendant la transition atlas ↔ réel.
+   * sinon règle graduée non linéaire depuis le centre de la compression (planète ou Soleil), y compris pendant
+   * la transition atlas ↔ réel.
    */
   scaleInfo(): ScaleInfo | null {
     if (!this.rig) return null
@@ -474,7 +474,8 @@ export class Engine {
     const pxPerUnit = this.viewport.h / (2 * d * Math.tan((this.rig.camera.fov * Math.PI) / 360))
     if (!(pxPerUnit > 0) || !isFinite(pxPerUnit)) return null
     if (s.t >= 0.999) return { kind: 'linear', kmPerPx: KM_PER_UNIT / pxPerUnit, atlas: false }
-    if (s.t > 0.001) return null
+    // pendant la transition entre les échelles, la règle suit les paramètres du moment : ses graduations
+    // s'égalisent (vers l'échelle réelle) ou se resserrent (vers l'échelle adaptée) en direct
     const barU = LEGEND_PX / pxPerUnit
     const parent = f.def.anchor ?? f.def.parent
     const sysId = s.systems.has(f.id) ? f.id : parent && s.systems.has(parent) ? parent : null
@@ -491,10 +492,10 @@ export class Engine {
       const soiM = sys.soiKm / 1e6
       const ticks = rulerTicks((v) => (v <= soiM ? s.localDistance(sys.id, v * 1e6) * pxPerUnit : Infinity))
       if (ticks && (barU <= s.localDistance(sys.id, sys.soiKm) || !helio)) {
-        return { kind: 'ruler', unit: 'Mkm', center: sys.id, centerName: this.universe.node(sys.id)!.def.name, ticks }
+        return { kind: 'ruler', unit: 'Mkm', center: sys.id, ticks }
       }
     }
-    if (helio) return { kind: 'ruler', unit: 'au', center: 'sun', centerName: this.universe.sunNode.def.name, ticks: helio }
+    if (helio) return { kind: 'ruler', unit: 'au', center: 'sun', ticks: helio }
     // tout près d'un petit corps : ses proportions vraies (le Soleil, lui, suit la compression héliocentrique)
     return f.kind === 'star' ? null : linear
   }

@@ -72,20 +72,21 @@ const ruler = computed(() => {
   }
 })
 
+/**
+ * Au-dessus de la règle, ce qu'elle mesure : graduations inégales, distances compressées ; simple barre, distances
+ * réelles (près d'un astre, même en échelle adaptée, les distances sont dessinées à leur vraie proportion).
+ */
 const title = computed(() => {
   const i = info.value
-  if (!i) return app.scaleMode === 'atlas' ? tr.value.scale.legendTrue : tr.value.scale.legendReal
-  if (i.kind === 'linear') return i.atlas ? tr.value.scale.legendTrue : tr.value.scale.legendReal
-  if (i.center === 'sun') return tr.value.scale.legendSun
-  const name = i.center === 'earth' && app.lang === 'fr' ? 'la Terre' : i.centerName[app.lang]
-  return tr.value.scale.legendFrom.replace('{name}', name)
+  if (!i) return app.scaleMode === 'real' ? tr.value.scale.legendReal : tr.value.scale.legendAtlas
+  return i.kind === 'ruler' ? tr.value.scale.legendAtlas : tr.value.scale.legendReal
 })
 
 /** Bouton d'échelle : son état (grisé en mode adapté, doré en mode réel) et l'action qu'il propose. */
 const real = computed(() => app.scaleMode === 'real')
 const toggleTitle = computed(() => {
   const s = tr.value.scale
-  return real.value ? `${s.realToast} · ${s.toAtlas} (E)` : `${s.atlasToast} · ${s.toReal} (E)`
+  return `${real.value ? s.toAtlas : s.toReal} (E)`
 })
 function toggleScale() {
   app.scaleMode = real.value ? 'atlas' : 'real'
@@ -104,9 +105,7 @@ function niceNumber(x: number): number {
       <Icon name="spread" :size="17" />
     </button>
     <div class="readout">
-      <div class="mode eyebrow">
-        {{ title }}<span v-if="info?.kind === 'ruler' && info.center === 'sun'" class="math"> (√r)</span>
-      </div>
+      <div v-if="title" class="mode eyebrow">{{ title }}</div>
       <div v-if="bar" class="bar">
         <span class="line" :style="{ width: bar.px + 'px' }" />
         <span class="scale-lbl">{{ bar.label }}</span>
@@ -161,9 +160,9 @@ function niceNumber(x: number): number {
   font-size: 9.5px;
   color: var(--text-4);
 }
-.math {
-  text-transform: none;
-  letter-spacing: 0.04em;
+/* barre seule (sans intitulé) : pas d'écart au-dessus */
+.readout > :first-child {
+  margin-top: 0;
 }
 .bar {
   margin-top: 8px;
