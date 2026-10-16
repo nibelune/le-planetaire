@@ -59,7 +59,11 @@ void main() {
 }
 `
 
-/** Couronne : billboard additif avec jets polaires animés. */
+/**
+ * Couronne : billboard additif, animée en temps réel (indépendamment de la vitesse de la simulation) — grands jets
+ * qui se déforment et dérivent lentement, filaments radiaux qui scintillent, nœuds de matière emportés vers
+ * l'extérieur par le vent solaire, et de temps à autre une éjection de masse coronale qui s'élève du limbe.
+ */
 export const CORONA_VERT = /* glsl */ `
 #include <common>
 #include <logdepthbuf_pars_vertex>
@@ -83,21 +87,55 @@ uniform float uScale;
 uniform float uRadius;
 uniform float uIntensity;
 varying vec2 vP;
+/** Durée (s) d'un cycle d'éruption ; une éruption sur trois environ est sautée. */
+const float CME_PERIOD = 26.0;
 void main() {
   #include <logdepthbuf_fragment>
+  // couronne invisible de loin (le halo prend le relais) : rien à calculer
+  if (uIntensity <= 0.001) discard;
+  float rr = length(vP);
+  if (rr > 1.0) discard;
   // vP en unités de « uScale » ; ramené en rayons solaires
-  float r = length(vP) * uScale / uRadius;
+  float r = rr * uScale / uRadius;
   if (r < 0.98) discard;
-  float a = atan(vP.y, vP.x);
-  float t = uTime * 0.015;
-  float streak = fbm(vec3(cos(a) * 2.2, sin(a) * 2.2, r * 0.35 - t), 5);
-  float rays = 0.55 + 0.45 * snoise(vec3(cos(a) * 6.0, sin(a) * 6.0, t * 0.5));
-  float k = (r - 1.0);
-  float inner = exp(-k * 9.0);
-  float outer = exp(-k * 2.6) * smoothstep(0.1, 0.9, streak) * rays;
+  // direction unitaire plutôt qu'angle : pas de couture dans les bruits
+  vec2 d = vP / rr;
+  float t = uTime;
+  float k = r - 1.0;
+  float lr = log(r);
+
+  // structure angulaire qui évolue : la direction est tordue par un bruit qui dérive lentement
+  float w = snoise(vec3(d * 1.3, t * 0.025)) * 0.35;
+  vec2 dw = vec2(cos(w) * d.x - sin(w) * d.y, sin(w) * d.x + cos(w) * d.y);
+  // grands jets : quelques secteurs plus brillants, qui naissent, s'élargissent et s'éteignent
+  float streamer = smoothstep(-0.15, 0.55, fbm(vec3(dw * 2.2, t * 0.018), 3));
+  // filaments fins, radiaux, qui scintillent doucement
+  float fil = 0.5 + 0.5 * snoise(vec3(dw * 16.0, t * 0.06 + lr * 0.6));
+  fil *= fil;
+  // vent solaire : des nœuds de matière remontent le long des jets, de plus en plus vite en s'éloignant
+  float flow = 0.5 + 0.5 * fbm(vec3(dw * 6.0, lr * 3.5 - t * 0.22), 3);
+
+  float inner = exp(-k * 8.0) * (0.85 + 0.3 * fil);
+  float outer = exp(-k * 2.2) * streamer * (0.35 + 0.9 * flow) * (0.55 + 0.7 * fil);
   float glow = 1.0 / (1.0 + k * k * 60.0);
-  float edge = 1.0 - smoothstep(0.6, 1.0, length(vP));
-  vec3 col = vec3(1.0, 0.78, 0.45) * inner * 1.4 + vec3(1.0, 0.9, 0.75) * outer * 0.22 + vec3(1.0, 0.6, 0.25) * glow * 0.35;
+
+  // éjection de masse coronale : une bulle claire s'élève d'un point du limbe, s'élargit et se dissipe
+  float cycle = floor(t / CME_PERIOD);
+  float p = fract(t / CME_PERIOD);
+  vec2 h = fract(sin(vec2(cycle * 12.9898, cycle * 78.233)) * 43758.5453);
+  vec2 ed = vec2(cos(h.x * 6.2831853), sin(h.x * 6.2831853));
+  float ang = acos(clamp(dot(d, ed), -1.0, 1.0));
+  float front = 1.0 + p * 4.5;
+  float cme = exp(-pow((r - front) / (0.12 + 0.25 * p), 2.0)) * exp(-pow(ang / (0.25 + 0.3 * p), 2.0));
+  cme *= smoothstep(0.0, 0.08, p) * (1.0 - p) * (1.0 - p) * step(0.35, h.y);
+  // de la matière, pas une bulle lisse : la texture filamenteuse du vent solaire
+  cme *= (0.25 + 0.9 * flow) * (0.6 + 0.6 * fil);
+
+  float edge = 1.0 - smoothstep(0.6, 1.0, rr);
+  vec3 col = vec3(1.0, 0.78, 0.45) * inner * 1.4
+    + vec3(1.0, 0.9, 0.75) * outer * 0.24
+    + vec3(1.0, 0.6, 0.25) * glow * 0.35
+    + vec3(1.0, 0.88, 0.7) * cme * 0.28;
   col *= edge * uIntensity * smoothstep(0.98, 1.02, r);
   gl_FragColor = vec4(col, 1.0);
 }

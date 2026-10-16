@@ -37,7 +37,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - Terre avec lumières des villes, reflet des océans et ombres des nuages ;
   - anneaux avec ombres croisées et diffusion avant ;
   - **éclipses analytiques** avec pénombre (ombre d'Io sur Jupiter, éclipses de Lune) ;
-  - photosphère animée ;
+  - photosphère animée, et couronne animée : grands jets qui dérivent, filaments, vent solaire qui s'écoule vers l'extérieur et, de temps à autre, une éjection de masse coronale ;
   - ceintures calculées sur GPU : lacunes de Kirkwood, triangle des Hildas en résonance 3:2, troyens, plutinos ;
   - queues cométaires ionique et de poussières ;
   - **sondes en 3D à leur taille réelle** (×8 en échelle adaptée comme les systèmes planétaires), modèles procéduraux en matériaux physiques. Leur attitude suit la réalité : antenne vers la Terre, bouclier de Parker face au Soleil, rotation propre de Pioneer, Galileo et Juno, ailes solaires orientées. Huygens et la sonde de Galileo sont larguées à leur date. Le James Webb, bouclier face au Soleil, est tracé dans l'échelle de la Terre avec son orbite de halo autour de L2 ;
