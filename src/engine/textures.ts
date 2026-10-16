@@ -175,6 +175,20 @@ export class TextureStore {
     setTimeout(() => old?.dispose(), 1000)
   }
 
+  /**
+   * Petite texture de données hors manifeste (masque de couverture), chargée à la demande, hors barre de chargement ;
+   * un échec est silencieux (la carte reste telle quelle).
+   */
+  loadData(path: string, onLoad: (tex: Texture) => void): void {
+    this.lazyLoader.load(this.base + path, (tex) => {
+      tex.colorSpace = NoColorSpace
+      tex.minFilter = LinearMipmapLinearFilter
+      tex.magFilter = LinearFilter
+      tex.generateMipmaps = true
+      onLoad(tex)
+    })
+  }
+
   onUpgrade(fn: (id: string, tex: Texture) => void): () => void {
     this.listeners.add(fn)
     return () => this.listeners.delete(fn)

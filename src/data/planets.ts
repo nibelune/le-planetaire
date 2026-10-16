@@ -239,7 +239,19 @@ export const DWARFS_AND_MINOR: Omit<BodyDef, 'ephem'>[] = [
     priority: 2,
     color: '#c9a98c',
     rotation: { type: 'ae', body: 'Pluto' },
-    surface: { model: 'ice', map: 'pluto', bump: 0.6 },
+    surface: {
+      model: 'ice',
+      map: 'pluto',
+      bump: 0.6,
+      coverage: {
+        mask: 'textures/coverage/pluto.png',
+        tone: [0.355, 0.329, 0.323],
+        note: {
+          fr: "Les zones hachurées n'ont jamais été observées : lors du survol de New Horizons, en juillet 2015, l'hémisphère sud de Pluton était plongé dans la nuit polaire. Sa face opposée n'a été vue que de loin, quelques jours plus tôt, d'où son aspect flou.",
+          en: "Hatched areas have never been observed: when New Horizons flew past in July 2015, Pluto's southern hemisphere lay in polar night. Its far side was only seen from afar, a few days earlier, hence its blurry look.",
+        },
+      },
+    },
     atmosphere: { rayleigh: [0.3, 0.55, 1.0], mie: 0.05, mieG: 0.5, thickness: 0.05, intensity: 0.35 },
     info: {
       massKg: 1.303e22, gravity: 0.62, escapeKmS: 1.21, rotationH: -153.29, orbitalPeriodD: 90560, semiMajorKm: 5906.38e6,

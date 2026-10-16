@@ -82,7 +82,8 @@ Autres commandes : `npm run build` (vérification de types + build de production
 ## Architecture
 
 ```
-scripts/            build-data.mjs (JPL / SBDB / Horizons) · fetch-assets.mjs (textures, étoiles)
+scripts/            build-data.mjs (JPL / SBDB / Horizons) · fetch-assets.mjs (textures, étoiles) ·
+                    coverage-masks.py (zones jamais observées de Pluton et Charon)
 src/astro/          temps, Kepler, repères, éphémérides, rotations, trajectoires de sondes
 src/data/           catalogue des corps, configurations de rendu, textes des fiches, données générées
 src/engine/         Engine (rendu, boucle, post-traitement, avis de chargement), Universe (graphe des corps,
@@ -111,6 +112,6 @@ Toutes les positions sont calculées en double précision côté CPU puis exprim
 - **Voie lactée** : [NASA/Goddard Space Flight Center Scientific Visualization Studio](https://svs.gsfc.nasa.gov/4851), *Deep Star Maps 2020*, d'après Gaia DR2 (ESA/Gaia/DPAC). Il s'agit du fond de ciel 8192 × 4096 en coordonnées galactiques, sans les étoiles brillantes, que l'application dessine d'après le Yale Bright Star Catalog. L'EXR linéaire est converti en sRGB par `scripts/nasa-milkyway.py` (Python + OpenCV + NumPy). Si cette source est indisponible, le script se rabat sur le panorama ESO / S. Brunier (eso0932a, CC BY 4.0, 6000 px), dont Vénus et Jupiter, photographiées lors de la prise de vue en 2008-2009, sont effacées (`scripts/clean-milkyway.py`, Python + Pillow + NumPy).
 - **Cartes de surface** :
   - [Solar System Scope](https://www.solarsystemscope.com/textures/) — CC BY 4.0. Les cartes d'Éris, d'Hauméa et de Makémaké sont des interprétations artistiques ;
-  - Steve Albers / NOAA SOS et Björn Jónsson, d'après les missions NASA/JPL (Voyager, Galileo, Cassini, New Horizons, Dawn, MESSENGER) ;
+  - Steve Albers / NOAA SOS et Björn Jónsson, d'après les missions NASA/JPL (Voyager, Galileo, Cassini, New Horizons, Dawn, MESSENGER). Sur Pluton et Charon, l'hémisphère sud, plongé dans la nuit polaire lors du survol de New Horizons, n'a jamais été observé : l'atlas le montre hachuré plutôt que d'afficher le remplissage de la carte ;
   - exemples three.js (MIT).
 - Polices Nunito et Inter (SIL OFL).

@@ -62,7 +62,22 @@ export const MAJOR_MOONS: Record<number, MajorMoonConfig> = {
   802: { fr: 'Néréide', surface: { model: 'ice', procedural: 'ice-dirty', seed: 802 }, spinH: 11.59 },
   807: { surface: { model: 'rock', procedural: 'rock-dark', shape: 'potato', seed: 807 }, radii: [108, 89, 102] },
   808: { fr: 'Protée', surface: { model: 'rock', procedural: 'rock-dark', shape: 'potato', seed: 808, bump: 1 }, radii: [218, 201, 208] },
-  901: { surface: { model: 'ice', map: 'charon', bump: 0.7 }, priority: 2 },
+  901: {
+    surface: {
+      model: 'ice',
+      map: 'charon',
+      bump: 0.7,
+      coverage: {
+        mask: 'textures/coverage/charon.png',
+        tone: [0.253, 0.238, 0.231],
+        note: {
+          fr: "Les zones hachurées n'ont jamais été observées : lors du survol de New Horizons, en juillet 2015, l'hémisphère sud de Charon était plongé dans la nuit polaire. Sa face opposée n'a été vue que de loin, quelques jours plus tôt, d'où son aspect flou.",
+          en: "Hatched areas have never been observed: when New Horizons flew past in July 2015, Charon's southern hemisphere lay in polar night. Its far side was only seen from afar, a few days earlier, hence its blurry look.",
+        },
+      },
+    },
+    priority: 2,
+  },
   902: { surface: { model: 'ice', procedural: 'ice', shape: 'potato', seed: 902 }, radii: [25, 16.5, 17.5] },
   903: { fr: 'Hydre', surface: { model: 'ice', procedural: 'ice', shape: 'potato', seed: 903 }, radii: [25.5, 15.5, 18] },
   904: { fr: 'Cerbère', surface: { model: 'ice', procedural: 'ice-dirty', shape: 'potato', seed: 904 }, radii: [9.5, 4.5, 5] },

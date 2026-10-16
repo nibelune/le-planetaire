@@ -59,6 +59,21 @@ export interface SurfaceDef {
   /** forme irrégulière (patatoïde) */
   shape?: 'sphere' | 'potato' | 'contact-binary'
   seed?: number
+  /** régions de la carte jamais observées (comblées par son auteur) : montrées pour ce qu'elles sont */
+  coverage?: CoverageDef
+}
+
+/**
+ * Couverture d'une carte (Pluton, Charon : hémisphère sud dans la nuit polaire lors du survol de New Horizons) : les
+ * zones jamais observées sont dessinées d'un ton neutre, hachurées, et la fiche dit pourquoi.
+ */
+export interface CoverageDef {
+  /** masque aligné sur la carte (chemin sous public/, 1 = observé), produit par scripts/coverage-masks.py */
+  mask: string
+  /** ton neutre des zones inconnues : albédo moyen (linéaire) de la partie observée */
+  tone: [number, number, number]
+  /** note de la fiche, légende des hachures */
+  note: Localized
 }
 
 export interface AtmosphereDef {

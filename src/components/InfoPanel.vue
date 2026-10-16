@@ -227,6 +227,8 @@ const atmosphere = computed(() => {
 
 const desc = computed(() => (def.value ? description(def.value, app.lang) : null))
 const descHtml = computed(() => (desc.value ? markdown(desc.value) : ''))
+/** carte incomplète (régions jamais observées, hachurées sur le globe) : la note qui l'explique */
+const mapNote = computed(() => def.value?.surface.coverage?.note[app.lang] ?? null)
 const cat = computed(() => (def.value ? category(def.value, app.lang) : ''))
 const parent = computed(() => (def.value?.parent && def.value.parent !== 'sun' ? BODY_BY_ID.get(def.value.parent) : null))
 const outOfRange = computed(() => {
@@ -295,6 +297,7 @@ function goParent() {
       <div class="scroll content">
         <!-- texte de la fiche, en Markdown restreint (src/ui/markdown.ts : HTML échappé, quelques formes seulement) -->
         <div v-if="descHtml" class="desc display" v-html="descHtml" />
+        <p v-if="mapNote" class="map-note"><span class="hatch" aria-hidden="true" />{{ mapNote }}</p>
         <BodyGlyph v-if="def.kind !== 'spacecraft' && def.kind !== 'comet' && def.kind !== 'satellite' && def.kind !== 'lander' && def.kind !== 'region'" class="size" :def="def" />
         <p v-if="outOfRange" class="warn">{{ outOfRange }}</p>
         <button v-if="passage" class="travel" @click="goPassage">
@@ -459,6 +462,25 @@ header {
   color: var(--text-2);
   margin: 0 0 18px;
   font-weight: 400;
+}
+/* carte incomplète : légende des hachures du globe */
+.map-note {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin: -4px 0 18px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.hatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 2px;
+  border-radius: 3px;
+  border: 1px solid var(--hairline-strong);
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.28) 0 1px, transparent 1px 4px), rgba(255, 255, 255, 0.06);
 }
 /* comparaison de taille, après le texte */
 .size {

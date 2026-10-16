@@ -68,6 +68,10 @@ ${BUMP}
 ${SAFE}
 uniform sampler2D uMap;
 uniform float uHasMap;
+/** masque de couverture de la carte (1 = observé) et ton neutre des zones jamais observées */
+uniform sampler2D uCoverage;
+uniform float uHasCoverage;
+uniform vec3 uUnknownTone;
 uniform float uLonOffset;
 uniform vec3 uSunPos;
 uniform float uSunAngR;
@@ -180,6 +184,25 @@ void main() {
     proceduralSurface(uSolid > 0.5 ? vObjPos : normalize(vObjPos), albedo, h);
   }
 
+  // zones jamais observées (masque aligné sur la carte) : à la manière des terres inconnues des atlas, un ton neutre
+  // parcouru d'une fine trame de lignes parallèles, et un trait discret à la limite des observations ; trame et trait
+  // s'effacent quand le globe est trop petit pour les porter
+  float seen = 1.0;
+  if (uHasCoverage > 0.5) {
+    seen = textureGrad(uCoverage, uv, gx, gy).r;
+    // plans parallèles de l'objet, inclinés sur l'axe : des lignes régulières partout, sans point singulier au pôle
+    float s = dot(vObjPos, vec3(0.70710678, 0.70710678, 0.0)) * 28.0;
+    float w = max(fwidth(s), 1e-4);
+    float d = abs(fract(s + 0.5) - 0.5);
+    float hatch = 1.0 - smoothstep(0.07 - w, 0.07 + w, d);
+    // une ligne tous les 4 px : trame effacée ; tous les 8 px et plus : pleine
+    float legible = smoothstep(0.25, 0.125, w);
+    vec3 unknown = uUnknownTone * (1.0 - 0.16 * hatch * legible);
+    albedo = mix(unknown, albedo, seen);
+    float edge = abs(seen - 0.5) / max(fwidth(seen), 1e-4);
+    albedo *= 1.0 - 0.22 * (1.0 - smoothstep(0.6, 1.6, edge)) * legible;
+  }
+
 #ifdef EARTH
   if (uHasNormal > 0.5) {
     vec3 nm = textureGrad(uNormalMap, uv, gx, gy).xyz * 2.0 - 1.0;
@@ -212,7 +235,8 @@ void main() {
     } else {
       dH = vec2(dFdx(h), dFdy(h));
     }
-    N = perturbNormalArb(vWorldPos, N, dH * uBump * uRadiusWorld * 0.012);
+    // pas de relief dans les zones jamais observées (celui du remplissage serait inventé)
+    N = perturbNormalArb(vWorldPos, N, dH * seen * uBump * uRadiusWorld * 0.012);
   }
 
   float mu0g = dot(Ng, L);

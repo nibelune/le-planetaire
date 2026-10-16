@@ -196,6 +196,8 @@ export class BodyView {
   private ringMapId?: string
   private loRequested = false
   private opacity = 1
+  private coverage?: Texture
+  private disposed = false
 
   constructor(
     readonly def: BodyDef,
@@ -228,6 +230,9 @@ export class BodyView {
       uniforms: {
         uMap: { value: map },
         uHasMap: { value: map ? 1 : 0 },
+        uCoverage: { value: null },
+        uHasCoverage: { value: 0 },
+        uUnknownTone: { value: new Vector3(...(def.surface.coverage?.tone ?? [0.3, 0.3, 0.3])) },
         uLonOffset: { value: def.surface.lonOffset ?? 0 },
         uSunPos: { value: new Vector3() },
         uSunAngR: { value: 0.005 },
@@ -387,6 +392,15 @@ export class BodyView {
     if (this.loRequested) return
     this.loRequested = true
     if (this.mapId) this.store.request(this.mapId)
+    // masque des zones jamais observées : utile seulement de près, avec la carte détaillée
+    const cov = this.def.surface.coverage
+    if (cov)
+      this.store.loadData(cov.mask, (tex) => {
+        if (this.disposed) return tex.dispose()
+        this.coverage = tex
+        this.material.uniforms.uCoverage.value = tex
+        this.material.uniforms.uHasCoverage.value = 1
+      })
     if (this.def.id === 'earth') for (const id of EARTH_MAPS) this.store.request(id)
     if (this.ringMapId) this.store.request(this.ringMapId)
   }
@@ -465,7 +479,9 @@ export class BodyView {
   }
 
   dispose(): void {
+    this.disposed = true
     this.unsub?.()
+    this.coverage?.dispose()
     this.material.dispose()
     if (this.mesh.geometry !== sphereGeo && this.mesh.geometry !== lowSphereGeo) this.mesh.geometry.dispose()
     this.atmosphere?.material.dispose()
