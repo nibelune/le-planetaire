@@ -229,4 +229,18 @@ function niceNumber(x: number): number {
     height: 32px;
   }
 }
+/* téléphone à l'horizontale : la règle s'efface ; le bouton, seul moyen d'y changer d'échelle, reste en petite
+   pastille juste au-dessus de la barre du temps */
+@media (orientation: landscape) and (max-height: 500px) {
+  .legend {
+    bottom: calc(var(--bottom-gap) + var(--timebar-h) + 8px);
+  }
+  .readout {
+    display: none;
+  }
+  .scale-toggle {
+    width: 32px;
+    height: 32px;
+  }
+}
 </style>

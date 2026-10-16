@@ -685,4 +685,42 @@ dd.live::before {
     bottom: 84px;
   }
 }
+/* téléphone à l'horizontale : la fiche prend toute la hauteur à droite, des outils jusqu'en bas (la barre du temps
+   est à gauche), en-tête resserré */
+@media (orientation: landscape) and (max-height: 500px) {
+  .info {
+    top: calc(var(--gutter) + env(safe-area-inset-top, 0px) + 54px);
+    bottom: var(--bottom-gap);
+    left: auto;
+    right: var(--gutter);
+    width: var(--info-w);
+    max-height: none;
+  }
+  header {
+    padding: 12px 16px 10px;
+  }
+  .title {
+    font-size: 24px;
+  }
+  .content {
+    padding: 14px 16px 18px;
+  }
+  .slide-enter-from,
+  .slide-leave-to {
+    transform: translateX(30px);
+  }
+  /* fiche fermée : la pastille se range en bas à droite, centrée sur la hauteur de la barre du temps, sans jamais
+     l'atteindre (nom long abrégé) */
+  .reopen {
+    top: auto;
+    bottom: calc(var(--bottom-gap) + (var(--timebar-h) - 40px) / 2);
+    max-width: min(260px, calc(100vw - 2 * var(--gutter) - 410px));
+  }
+}
+/* … et, sur un écran trop étroit pour la loger à côté de la barre du temps, elle s'arrête au-dessus */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 740px) {
+  .info {
+    bottom: calc(var(--bottom-gap) + var(--timebar-h) + 8px);
+  }
+}
 </style>

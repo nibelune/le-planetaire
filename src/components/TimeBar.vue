@@ -71,7 +71,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 </script>
 
 <template>
-  <div class="timebar glass-shell" data-ui-block data-panel="timebar">
+  <div class="timebar glass-shell" :class="{ picking: pickerOpen }" data-ui-block data-panel="timebar">
     <div class="controls">
       <button class="btn" :class="{ on: app.direction < 0 }" :title="tr.time.reverse" :aria-label="tr.time.reverse" @click="reverse"><Icon name="reverse" :size="16" /></button>
       <button class="btn" :title="tr.time.slower" :aria-label="tr.time.slower" @click="slower"><Icon name="slower" :size="15" /></button>
@@ -118,6 +118,10 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
   padding: 10px 14px;
   border-radius: 999px;
   z-index: 12;
+}
+/* sélecteur de date ouvert : devant la barre du haut (sur un écran bas, il remonte jusqu'à elle) */
+.timebar.picking {
+  z-index: 25;
 }
 .controls {
   display: flex;
@@ -183,6 +187,23 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 .rate.paused {
   opacity: 0.5;
 }
+/* écran moyen : la barre du temps se range à droite, loin de l'échelle (en bas à gauche) qu'elle chevaucherait */
+@media (max-width: 1279.98px) {
+  .timebar {
+    left: auto;
+    right: var(--gutter);
+    transform: none;
+  }
+}
+/* juste au-dessus du téléphone : barre resserrée, pour que l'échelle tienne encore à sa gauche */
+@media (max-width: 900px) {
+  .timebar {
+    gap: 10px;
+  }
+  .readout {
+    min-width: 180px;
+  }
+}
 @media (max-width: 720px) {
   .timebar {
     left: var(--gutter);
@@ -227,6 +248,40 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
   .btn {
     width: 30px;
     height: 30px;
+  }
+}
+/* téléphone à l'horizontale : en bas à gauche, au plus près du bord, compacte (hauteur --timebar-h) */
+@media (orientation: landscape) and (max-height: 500px) {
+  .timebar {
+    left: var(--gutter);
+    right: auto;
+    bottom: var(--bottom-gap);
+    transform: none;
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 6px 12px 6px 8px;
+  }
+  .readout {
+    flex: none;
+    min-width: 160px;
+    container-type: normal;
+  }
+  .date {
+    font-size: 15px;
+  }
+  .sub {
+    display: block;
+  }
+  .dot {
+    display: inline;
+  }
+  .btn {
+    width: 30px;
+    height: 30px;
+  }
+  .btn.play {
+    width: 36px;
+    height: 36px;
   }
 }
 </style>

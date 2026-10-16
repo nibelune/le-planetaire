@@ -37,3 +37,14 @@
     --gutter: 12px;
   }
 }
+
+/* téléphone à l'horizontale : très peu de hauteur. Marges resserrées ; sous la barre du temps, la moitié seulement
+   de la zone du geste d'accueil ; hauteur de la barre du temps et largeur de la fiche, à droite */
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --gutter: 12px;
+    --bottom-gap: calc(6px + env(safe-area-inset-bottom, 0px) * 0.5);
+    --timebar-h: 48px;
+    --info-w: clamp(300px, 40vw, 380px);
+  }
+}

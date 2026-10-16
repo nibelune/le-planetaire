@@ -71,4 +71,9 @@ onBeforeUnmount(() => clearTimeout(timer))
     bottom: calc(var(--gutter) + 120px + env(safe-area-inset-bottom, 0px));
   }
 }
+@media (orientation: landscape) and (max-height: 500px) {
+  .toast-wrap {
+    bottom: calc(var(--bottom-gap) + var(--timebar-h) + 12px);
+  }
+}
 </style>

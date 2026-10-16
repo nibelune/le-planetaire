@@ -488,4 +488,38 @@ footer {
     width: auto;
   }
 }
+/* téléphone à l'horizontale : au-dessus de la barre du temps (en bas à gauche), défilant s'il manque de hauteur */
+@media (orientation: landscape) and (max-height: 500px) {
+  .picker {
+    position: absolute;
+    left: auto;
+    right: -12px;
+    bottom: calc(100% + 12px);
+    width: 280px;
+    padding: 8px 12px;
+    max-height: calc(100dvh - var(--bottom-gap) - var(--timebar-h) - 12px - var(--gutter));
+    overflow-y: auto;
+  }
+  /* cases resserrées : le mois entier tient dans la hauteur d'un téléphone couché */
+  header {
+    margin-bottom: 4px;
+  }
+  .nav {
+    width: 26px;
+    height: 26px;
+  }
+  .wd {
+    padding: 2px 0 4px;
+  }
+  .day {
+    height: 24px;
+  }
+  .cell {
+    height: 30px;
+  }
+  footer {
+    margin-top: 6px;
+    padding-top: 6px;
+  }
+}
 </style>

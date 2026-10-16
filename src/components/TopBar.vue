@@ -25,7 +25,7 @@ function fitBrand() {
   if (!name || !sub) return
   name.style.letterSpacing = ''
   sub.style.letterSpacing = ''
-  // sous-titre masqué (téléphone) : rien à aligner
+  // titre masqué (écran moyen ou téléphone) : rien à aligner
   if (!sub.offsetParent) return
   const fsN = parseFloat(getComputedStyle(name).fontSize)
   const fsS = parseFloat(getComputedStyle(sub).fontSize)
@@ -43,13 +43,14 @@ function fitBrand() {
   name.style.letterSpacing = `${NAME_LS * fsN + (target - wN) / gapsN}px`
   sub.style.letterSpacing = `${SUB_LS * fsS + (target - wS) / gapsS}px`
 }
-const phone = typeof window !== 'undefined' ? window.matchMedia('(max-width: 720px)') : null
+/** même seuil que la feuille de style : en dessous, le titre est masqué (il est mesuré quand il réapparaît) */
+const compact = typeof window !== 'undefined' ? window.matchMedia('(max-width: 1279.98px)') : null
 onMounted(() => {
   document.fonts?.ready.then(fitBrand)
   fitBrand()
-  phone?.addEventListener('change', fitBrand)
+  compact?.addEventListener('change', fitBrand)
 })
-onBeforeUnmount(() => phone?.removeEventListener('change', fitBrand))
+onBeforeUnmount(() => compact?.removeEventListener('change', fitBrand))
 watch(
   () => app.lang,
   () => nextTick(fitBrand),
@@ -162,32 +163,42 @@ watch(
 .layers-wrap {
   position: relative;
 }
-/* écran étroit : titre plus petit, sans sous-titre ; la recherche garde sa place, entre le titre et les outils */
-@media (max-width: 720px) {
+/* écran moyen : sans le titre, la recherche à gauche */
+@media (max-width: 1279.98px) {
   .topbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    column-gap: 10px;
+    grid-template-columns: minmax(0, 440px) 1fr auto;
+    grid-template-areas: 'find . tools';
   }
-  .titles .sub {
+  .brand {
     display: none;
   }
-  .name {
-    font-size: 15px;
-    letter-spacing: 0.2em;
+}
+/* téléphone : la recherche prend toute la place laissée par les outils */
+@media (max-width: 720px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'find tools';
+    column-gap: 10px;
   }
   .tool {
     min-width: 30px;
     padding: 0 5px;
   }
 }
-/* téléphone : la recherche et les outils seuls, sans le titre */
-@media (max-width: 560px) {
+/* téléphone à l'horizontale : la recherche à gauche, de largeur contenue (sinon elle barrerait tout le haut), les
+   outils à droite */
+@media (orientation: landscape) and (max-height: 500px) {
   .topbar {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: 'find tools';
+    grid-template-columns: minmax(0, 360px) 1fr auto;
+    grid-template-areas: 'find . tools';
+    column-gap: 10px;
   }
   .brand {
     display: none;
+  }
+  .tool {
+    min-width: 30px;
+    padding: 0 5px;
   }
 }
 </style>
