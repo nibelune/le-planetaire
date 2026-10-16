@@ -31,11 +31,6 @@ defineProps<{ name: string; size?: number }>()
     <template v-else-if="name === 'chevron'"><path d="M9 6l6 6-6 6" /></template>
     <template v-else-if="name === 'globe'"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" /></template>
     <template v-else-if="name === 'credits'"><path d="M6 4.5h9l3 3v12H6z" /><path d="M15 4.5v3h3M9 11h6M9 14.5h6M9 18h4" /></template>
-    <!-- vue d'ensemble : le système solaire dans un cadre de visée (Soleil bien détaché de son orbite à 18 px) -->
-    <template v-else-if="name === 'home'"
-      ><path
-        d="M2.75 6.75V4.25A1.5 1.5 0 0 1 4.25 2.75H6.75M17.25 2.75H19.75A1.5 1.5 0 0 1 21.25 4.25V6.75M21.25 17.25V19.75A1.5 1.5 0 0 1 19.75 21.25H17.25M6.75 21.25H4.25A1.5 1.5 0 0 1 2.75 19.75V17.25" /><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none" /><ellipse cx="12" cy="12" rx="7" ry="3.8" transform="rotate(-28 12 12)"
-    /></template>
     <template v-else-if="name === 'spark'"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></template>
   </svg>
 </template>

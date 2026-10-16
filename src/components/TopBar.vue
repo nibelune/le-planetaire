@@ -1,13 +1,9 @@
 <script setup lang="ts">
 import { tr } from '../i18n'
-import { app, engineRef, setLang } from '../state/app'
+import { app, setLang } from '../state/app'
 import Icon from './Icon.vue'
 import LayerMenu from './LayerMenu.vue'
 import SearchBar from './SearchBar.vue'
-
-function overview() {
-  engineRef.value?.overview()
-}
 </script>
 
 <template>
@@ -22,8 +18,6 @@ function overview() {
     <SearchBar class="find" />
 
     <div class="tools glass-shell" data-ui-block data-panel="tools">
-      <button class="tool" :title="`${tr.overview} (${app.lang === 'fr' ? 'Échap' : 'Esc'})`" :aria-label="tr.overview" @click="overview"><Icon name="home" :size="18" /></button>
-
       <div class="segmented" role="radiogroup" :aria-label="tr.scale.title" :title="`${tr.scale.title} (E)`">
         <span class="seg-label" aria-hidden="true">{{ tr.scale.title }}</span>
         <button role="radio" :aria-checked="app.scaleMode === 'atlas'" :class="{ on: app.scaleMode === 'atlas' }" :title="tr.scale.atlasHint" @click="app.scaleMode = 'atlas'">{{ tr.scale.atlas }}</button>
