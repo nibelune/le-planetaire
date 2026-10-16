@@ -66,6 +66,8 @@ export const app = reactive({
     helpOpen: false,
     creditsOpen: false,
     searchFocus: 0,
+    /** téléphone : champ de recherche affiché (la loupe de la barre d'outils l'ouvre) */
+    searchOpen: false,
     /** moniteur de performances de three.js (touche P) */
     stats: false,
   },

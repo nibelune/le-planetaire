@@ -174,7 +174,10 @@ function measureInsets(): [number, number, number, number] {
   let bottom = 0
   // outils et recherche : ne comptent que lorsqu'ils barrent le haut de l'écran (mobile), pas au centre ou dans un coin
   let top = 0
+  // (sur téléphone, le champ de recherche fermé n'est qu'un calque transparent : il ne compte pas)
+  const phoneSearchHidden = !app.ui.searchOpen && window.matchMedia('(max-width: 720px)').matches
   for (const el of document.querySelectorAll<HTMLElement>('[data-panel="tools"], [data-panel="search"]')) {
+    if (el.dataset.panel === 'search' && phoneSearchHidden) continue
     if (el.offsetWidth > w / 2) top = Math.max(top, el.getBoundingClientRect().bottom)
   }
   // barre du temps : de même en bas (mobile) ; fiche fermée, l'astre est centré au-dessus d'elle
@@ -188,8 +191,8 @@ function measureInsets(): [number, number, number, number] {
   return [0, right, bottom, top]
 }
 watch(
-  () => [app.selectedId, app.ui.infoOpen, app.introDone, winW.value, winH.value] as const,
-  async ([, , intro]) => {
+  () => [app.selectedId, app.ui.infoOpen, app.ui.searchOpen, app.introDone, winW.value, winH.value] as const,
+  async ([, , , intro]) => {
     const e = engineRef.value
     if (!e) return
     if (!intro) return e.setInsets(0, 0, 0, 0)

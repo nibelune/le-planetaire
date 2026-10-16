@@ -29,7 +29,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - sondes par les vecteurs JPL Horizons, interpolés en Hermite ;
   - satellites artificiels par les éléments GP de CelesTrak, propagés en Kepler avec les dérives séculaires dues à l'aplatissement terrestre (J2). Chaque satellite apparaît à son lancement, et les éléments sont considérés valables cinq ans après leur date.
 - **Rotation** selon les modèles IAU 2015. Les satellites réguliers sont en rotation synchrone.
-- **Deux échelles**, avec une transition animée :
+- **Deux échelles**, avec une transition animée, au choix par le bouton en bas à gauche (deux flèches qui s'écartent : grisées en échelle adaptée, dorées en échelle réelle) ou par la touche `E` :
   - *Adaptée* (par défaut) : distances héliocentriques compressées en √r ; chaque système planétaire est agrandi ×8 **en proportions vraies**, les satellites irréguliers lointains étant compressés dans l'espace alloué à leur planète, sans chevauchement ;
   - *Réelle* : tout à l'échelle exacte.
 - **Rendu** :
@@ -48,7 +48,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
   - **héliosphère** : le choc terminal et l'héliopause, voiles translucides dont le nez fait face au vent interstellaire (longitude écliptique 255,7°, IBEX) et dont la queue s'étire à l'opposé. L'héliopause a le profil d'un demi-corps de Rankine, le choc terminal une forme plus ronde ; chacune porte une asymétrie nord-sud, et leurs paramètres sont ajustés sur les traversées de Voyager 1 et 2 (choc terminal à 94 et 84 UA, héliopause à 121,6 et 119 UA) : les sondes les franchissent aux dates réelles. La bulle, discrète, n'apparaît que vue du dehors, en s'éloignant au-delà de la vue d'ensemble. Chaque frontière est un objet de l'atlas : cliquable par son liseré ou son nom, avec sa fiche (distances, traversées) et un bouton qui règle la date pour voir chaque Voyager la franchir.
   - **constellations** : les figures de 34 constellations principales (le zodiaque sauf les Poissons, les grandes figures boréales et australes, la Croix du Sud), tracées en traits fins entre les étoiles du catalogue, interrompus autour d'elles comme sur une carte du ciel, avec leur nom en petites capitales. Les figures, traditionnelles et simplifiées, sont définies par les désignations de Bayer dans `scripts/constellations.mjs` et générées dans `public/data/constellations.json` par `npm run assets`.
 - **Interface** bilingue FR/EN :
-  - recherche toujours visible en haut de l'écran, avec suggestions dès la première lettre (accents et majuscules indifférents) ;
+  - recherche en haut de l'écran, avec suggestions dès la première lettre (accents et majuscules indifférents) ; sur téléphone, elle s'ouvre par la loupe de la barre d'outils ;
   - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
   - barre temporelle (−10 ans/s à +10 ans/s) et calques ;
   - raccourcis clavier (touche `?`) ;

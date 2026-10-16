@@ -5,6 +5,7 @@ import type { ScaleInfo } from '../engine/Engine'
 import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
 import { num } from '../ui/format'
+import Icon from './Icon.vue'
 
 /**
  * L'échelle dépend de la caméra (zoom, cible, mode) et non de l'état Vue :
@@ -80,6 +81,16 @@ const title = computed(() => {
   return tr.value.scale.legendFrom.replace('{name}', name)
 })
 
+/** Bouton d'échelle : son état (grisé en mode adapté, doré en mode réel) et l'action qu'il propose. */
+const real = computed(() => app.scaleMode === 'real')
+const toggleTitle = computed(() => {
+  const s = tr.value.scale
+  return real.value ? `${s.realToast} · ${s.toAtlas} (E)` : `${s.atlasToast} · ${s.toReal} (E)`
+})
+function toggleScale() {
+  app.scaleMode = real.value ? 'atlas' : 'real'
+}
+
 function niceNumber(x: number): number {
   const e = Math.pow(10, Math.floor(Math.log10(x)))
   const m = x / e
@@ -89,19 +100,24 @@ function niceNumber(x: number): number {
 
 <template>
   <div class="legend">
-    <div class="mode eyebrow">
-      {{ title }}<span v-if="info?.kind === 'ruler' && info.center === 'sun'" class="math"> (√r)</span>
-    </div>
-    <div v-if="bar" class="bar">
-      <span class="line" :style="{ width: bar.px + 'px' }" />
-      <span class="scale-lbl">{{ bar.label }}</span>
-    </div>
-    <div v-else-if="ruler" class="ruler" :style="{ width: ruler.width + 'px' }">
-      <span class="axis" />
-      <template v-for="t in ruler.ticks" :key="t.label">
-        <span v-if="t.inner" class="tick" :style="{ left: t.px + 'px' }" />
-        <span class="scale-lbl tl" :class="{ first: t.first }" :style="{ left: t.px + 'px' }">{{ t.label }}</span>
-      </template>
+    <button class="scale-toggle" :class="{ on: real }" data-ui-block :aria-pressed="real" :aria-label="tr.scale.realToast" :title="toggleTitle" @click="toggleScale">
+      <Icon name="spread" :size="17" />
+    </button>
+    <div class="readout">
+      <div class="mode eyebrow">
+        {{ title }}<span v-if="info?.kind === 'ruler' && info.center === 'sun'" class="math"> (√r)</span>
+      </div>
+      <div v-if="bar" class="bar">
+        <span class="line" :style="{ width: bar.px + 'px' }" />
+        <span class="scale-lbl">{{ bar.label }}</span>
+      </div>
+      <div v-else-if="ruler" class="ruler" :style="{ width: ruler.width + 'px' }">
+        <span class="axis" />
+        <template v-for="t in ruler.ticks" :key="t.label">
+          <span v-if="t.inner" class="tick" :style="{ left: t.px + 'px' }" />
+          <span class="scale-lbl tl" :class="{ first: t.first }" :style="{ left: t.px + 'px' }">{{ t.label }}</span>
+        </template>
+      </div>
     </div>
   </div>
 </template>
@@ -112,7 +128,34 @@ function niceNumber(x: number): number {
   left: var(--gutter);
   bottom: calc(var(--gutter) + 8px);
   z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
   pointer-events: none;
+}
+/* échelle adaptée / réelle : une icône seule, grisée en mode adapté, dorée en mode réel */
+.scale-toggle {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--text-3);
+  background: var(--glass);
+  border: 1px solid var(--hairline);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  pointer-events: auto;
+  transition: color 0.25s, border-color 0.25s, background 0.25s;
+}
+.scale-toggle:hover {
+  color: var(--text-1);
+  border-color: var(--hairline-strong);
+}
+.scale-toggle.on {
+  color: var(--gold);
+  border-color: rgba(216, 182, 115, 0.4);
 }
 .mode {
   font-size: 9.5px;
@@ -173,9 +216,18 @@ function niceNumber(x: number): number {
 .tl.first {
   transform: translateX(-3px);
 }
+/* téléphone : la légende s'efface, le bouton reste seul, en petite pastille juste au-dessus de la barre du temps
+   (à gauche, en face de la pastille de la fiche) ; une fiche ouverte le recouvre */
 @media (max-width: 720px) {
   .legend {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+  .readout {
     display: none;
+  }
+  .scale-toggle {
+    width: 32px;
+    height: 32px;
   }
 }
 </style>

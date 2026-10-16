@@ -192,11 +192,37 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
     padding: 8px 10px;
     justify-content: space-between;
   }
+  /* la date occupe la place laissée par les boutons ; sa largeur décide de la mise en page de la ligne suivante */
   .readout {
+    flex: 1 1 0;
     min-width: 0;
+    container-type: inline-size;
   }
   .date {
     font-size: 14px;
+  }
+  /* heure et vitesse jamais coupées : sur une ligne s'il y a la place, sinon la vitesse sur une troisième */
+  .sub {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+  }
+  .time,
+  .rate {
+    white-space: nowrap;
+  }
+  .dot {
+    display: none;
+  }
+  @container (min-width: 230px) {
+    .sub {
+      flex-direction: row;
+      justify-content: center;
+    }
+    .dot {
+      display: inline;
+    }
   }
   .btn {
     width: 30px;

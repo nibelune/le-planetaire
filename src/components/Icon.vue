@@ -26,6 +26,8 @@ defineProps<{ name: string; size?: number }>()
     <template v-else-if="name === 'help'"><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.5" /><circle cx="12" cy="16.8" r=".6" fill="currentColor" /></template>
     <template v-else-if="name === 'info'"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5" /><circle cx="12" cy="7.8" r=".6" fill="currentColor" /></template>
     <template v-else-if="name === 'close'"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></template>
+    <!-- échelle réelle : deux flèches qui s'écartent d'un trait central (les distances se déploient) -->
+    <template v-else-if="name === 'spread'"><path d="M12 8.5v7" /><path d="M9.5 12H3.5M6 9.5L3.5 12 6 14.5" /><path d="M14.5 12h6M18 9.5l2.5 2.5-2.5 2.5" /></template>
     <template v-else-if="name === 'target'"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="1.6" fill="currentColor" /><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" /></template>
     <template v-else-if="name === 'menu'"><path d="M4 7h16M4 12h16M4 17h10" /></template>
     <template v-else-if="name === 'chevron'"><path d="M9 6l6 6-6 6" /></template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
 import { category } from '../ui/bodyInfo'
@@ -16,22 +16,29 @@ const results = computed(() => searchBodies(query.value, app.lang))
 const open = computed(() => focused.value && !!query.value.trim())
 
 watch(query, () => (activeIndex.value = 0))
-// touche « / » : le champ prend la main
-watch(
-  () => app.ui.searchFocus,
-  async () => {
-    await nextTick()
-    input.value?.focus()
-    input.value?.select()
-  },
-)
+/**
+ * Le champ prend la main (touche « / », loupe du téléphone). Appelée dans le geste même : sur iPhone, le clavier
+ * ne s'ouvre que si le champ est focalisé pendant le geste, d'où un champ fermé resté focalisable (voir TopBar).
+ */
+function focusInput() {
+  app.ui.searchOpen = true
+  input.value?.focus()
+  input.value?.select()
+}
+/** Referme le champ (téléphone) : saisie effacée, clavier rangé. */
+function close() {
+  query.value = ''
+  input.value?.blur()
+  app.ui.searchOpen = false
+}
+defineExpose({ focusInput, close })
+watch(() => app.ui.searchFocus, focusInput)
 
 /** Choix d'une suggestion : vol vers le corps et ouverture de sa fiche. */
 function go(id: string) {
   engineRef.value?.focus(id)
   hover(null)
-  query.value = ''
-  input.value?.blur()
+  close()
 }
 function hover(id: string | null) {
   engineRef.value?.hover(id)
@@ -44,6 +51,8 @@ function point(i: number) {
 function onBlur() {
   focused.value = false
   hover(null)
+  // téléphone : le champ ouvert par la loupe se referme s'il est resté vide
+  if (!query.value.trim()) app.ui.searchOpen = false
 }
 function onKey(ev: KeyboardEvent) {
   const n = results.value.length
@@ -56,8 +65,7 @@ function onKey(ev: KeyboardEvent) {
   } else if (ev.key === 'Enter' && results.value[activeIndex.value]) {
     go(results.value[activeIndex.value].id)
   } else if (ev.key === 'Escape') {
-    query.value = ''
-    input.value?.blur()
+    close()
   }
   // les raccourcis de l'atlas ne s'appliquent pas à la saisie
   ev.stopPropagation()

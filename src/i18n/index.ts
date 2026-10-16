@@ -191,9 +191,8 @@ const fr = {
   fleetNone: 'Tout masquer',
   fleetsTitle: 'Flottes',
   scale: {
-    title: 'Échelle',
-    atlas: 'Adaptée',
-    real: 'Réelle',
+    toReal: 'passer à l’échelle réelle',
+    toAtlas: 'revenir à l’échelle adaptée',
     atlasHint: 'Distances compressées, planètes et lunes grossies ×8 : tout le système d’un coup d’œil',
     realHint: 'Distances et tailles exactes : les planètes ne sont plus que des points',
     atlasToast: 'Échelle adaptée',
@@ -430,9 +429,8 @@ const en: Dict = {
   fleetNone: 'Hide all',
   fleetsTitle: 'Fleets',
   scale: {
-    title: 'Scale',
-    atlas: 'Fitted',
-    real: 'True',
+    toReal: 'switch to true scale',
+    toAtlas: 'back to fitted scale',
     atlasHint: 'Compressed distances, planets and moons enlarged ×8: the whole system at a glance',
     realHint: 'Exact distances and sizes: the planets shrink to mere points',
     atlasToast: 'Fitted scale',
