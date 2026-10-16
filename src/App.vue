@@ -10,6 +10,7 @@ import TimeBar from './components/TimeBar.vue'
 import TopBar from './components/TopBar.vue'
 import Welcome, { welcomeHidden } from './components/Welcome.vue'
 import { Engine } from './engine/Engine'
+import type { BootStage } from './engine/bootProgress'
 import { tr } from './i18n'
 import { app, engineRef } from './state/app'
 import { BODY_BY_ID } from './data/catalog'
@@ -19,7 +20,7 @@ import { layersFor } from './ui/layersFor'
  * Écran de chargement d'index.html (affiché avant tout JavaScript) : l'application lui transmet
  * la progression des cartes et données, puis le fait disparaître au début du travelling d'ouverture.
  */
-const boot = (window as { __solarBoot?: { assets(p: number): void; done(): void; fail(kind: 'webgl' | 'net'): void } }).__solarBoot
+const boot = (window as { __solarBoot?: { stage(key: BootStage | 'ready'): void; assets(p: number): void; done(): void; fail(kind: 'webgl' | 'net'): void } }).__solarBoot
 watch(
   () => app.progress,
   (p) => boot?.assets(p),
@@ -49,6 +50,8 @@ onMounted(async () => {
   }
   engine = e
   engineRef.value = e
+  // contexte WebGL créé : reste à bâtir la scène (catalogue des cartes, astres, matériaux)
+  boot?.stage('init')
   if (import.meta.env.DEV) (window as unknown as { engine: Engine }).engine = e
   e.lang = app.lang
   e.setLayers(app.layers)
@@ -61,9 +64,12 @@ onMounted(async () => {
 function createEngine(): Engine {
   const e: Engine = markRaw(
     new Engine(canvasHost.value!, labelHost.value!, {
-      onProgress: (p) => {
+      onProgress: (p, stage) => {
         app.progress = Math.max(app.progress, p)
-        if (p >= 1) enter()
+        if (p >= 1) {
+          boot?.stage('ready')
+          enter()
+        } else if (stage) boot?.stage(stage)
       },
       onTick: (jd) => {
         app.jd = jd

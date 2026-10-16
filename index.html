@@ -37,11 +37,20 @@
         filter: blur(8px);
         pointer-events: none;
       }
+      /* le bloc prend la largeur des lettres du titre : barre et étape s'alignent exactement sur le logo */
       #boot .b-center {
         position: relative;
         z-index: 1;
         text-align: center;
-        width: min(640px, calc(100vw - 32px));
+        width: max-content;
+        max-width: calc(100vw - 32px);
+      }
+      /* sous-titre, étape et messages suivent cette largeur sans pouvoir l'élargir (ils passent à la ligne) */
+      #boot .b-eyebrow,
+      #boot .b-meta,
+      #boot .b-hint,
+      #boot noscript p {
+        contain: inline-size;
       }
       #boot .b-eyebrow,
       #boot .b-meta {
@@ -91,11 +100,17 @@
       #boot .b-meta {
         display: flex;
         justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
         margin-top: 12px;
         font-size: 11px;
         letter-spacing: 0.18em;
       }
+      #boot .b-stage {
+        text-align: left;
+      }
       #boot .b-pct {
+        flex: none;
         color: #d8b673;
         font-variant-numeric: tabular-nums;
       }
@@ -144,8 +159,8 @@
           <span style="animation-delay: 0.15s">L</span><span style="animation-delay: 0.21s">E</span><span style="animation-delay: 0.27s">&nbsp;</span><span style="animation-delay: 0.33s">P</span><span style="animation-delay: 0.39s">L</span><span style="animation-delay: 0.45s">A</span><span style="animation-delay: 0.51s">N</span><span style="animation-delay: 0.57s">É</span><span style="animation-delay: 0.63s">T</span><span style="animation-delay: 0.69s">A</span><span style="animation-delay: 0.75s">I</span><span style="animation-delay: 0.81s">R</span><span style="animation-delay: 0.87s">E</span>
         </h1>
         <div class="b-bar"><div class="b-fill"></div></div>
-        <div class="b-meta"><span data-t="loading">Préparation de l’atlas</span><span class="b-pct">0 %</span></div>
-        <p class="b-hint" data-t="hint">Éphémérides calculées pour aujourd’hui</p>
+        <div class="b-meta"><span class="b-stage">Chargement du moteur 3D</span><span class="b-pct">0 %</span></div>
+        <p class="b-hint" hidden></p>
         <noscript><p>Le planétaire nécessite JavaScript et WebGL. · The Orrery requires JavaScript and WebGL.</p></noscript>
       </div>
       <svg class="b-orbits" viewBox="0 0 800 800" aria-hidden="true">
@@ -158,16 +173,33 @@
           fr: {
             title: 'Le planétaire',
             sub: 'Un atlas du système solaire',
-            loading: 'Préparation de l’atlas',
-            hint: 'Éphémérides calculées pour aujourd’hui',
+            // étape en cours, sous la barre : ce qui se télécharge ou se fait réellement (voir src/engine/bootProgress.ts)
+            stages: {
+              code: 'Chargement du moteur 3D',
+              start: 'Démarrage du moteur 3D',
+              init: 'Création de la scène',
+              maps: 'Chargement des cartes des planètes',
+              milkyway: 'Chargement de la Voie lactée',
+              sun: 'Chargement de la surface du Soleil',
+              stars: 'Chargement du catalogue d’étoiles',
+              ready: 'Prêt',
+            },
             webgl: 'Ce navigateur ne peut pas afficher la 3D (WebGL indisponible). Essayez un navigateur récent, avec l’accélération matérielle activée.',
             net: 'L’atlas n’a pas pu être téléchargé. Vérifiez votre connexion, puis rechargez la page.',
           },
           en: {
             title: 'The Orrery',
             sub: 'An atlas of the Solar System',
-            loading: 'Preparing the atlas',
-            hint: 'Ephemerides computed for today',
+            stages: {
+              code: 'Loading the 3D engine',
+              start: 'Starting the 3D engine',
+              init: 'Building the scene',
+              maps: 'Loading the planet maps',
+              milkyway: 'Loading the Milky Way',
+              sun: 'Loading the surface of the Sun',
+              stars: 'Loading the star catalogue',
+              ready: 'Ready',
+            },
             webgl: 'This browser cannot display 3D (WebGL unavailable). Try a recent browser with hardware acceleration enabled.',
             net: 'The atlas could not be downloaded. Check your connection, then reload the page.',
           },
@@ -198,8 +230,11 @@
         const fill = root.querySelector('.b-fill')
         const pct = root.querySelector('.b-pct')
 
-        // progression : code de l'application (30 %), puis cartes et données, transmises par l'application (70 %)
-        const CODE = 0.3
+        // progression : code de l'application, puis cartes et données (transmises par l'application, en octets reçus) ;
+        // en production, chaque phase pèse selon ses octets (manifeste injecté au build), sinon 30 % / 70 %
+        const manifest = window.__BOOT__
+        const codeBytes = manifest ? manifest.files.reduce((s, f) => s + f.size, 0) : 0
+        const CODE = manifest && manifest.assets > 0 ? codeBytes / (codeBytes + manifest.assets) : 0.3
         let code = 0
         let assets = 0
         let attached = false
@@ -209,7 +244,16 @@
           pct.textContent = `${Math.round(p * 100)} %`
           root.setAttribute('aria-valuenow', String(Math.round(p * 100)))
         }
+        const stageEl = root.querySelector('.b-stage')
+        let failed = false
+        /** étape affichée sous la barre (clé de T[lang].stages) */
+        const stage = (key) => {
+          const text = T[lang].stages[key]
+          if (text && !failed) stageEl.textContent = text
+        }
+        stage('code')
         window.__solarBoot = {
+          stage,
           assets(p) {
             attached = true
             code = 1
@@ -223,31 +267,34 @@
           /** échec du démarrage (WebGL indisponible, code non téléchargé) : message à la place de la progression */
           fail(kind) {
             attached = true
+            failed = true
             root.querySelector('.b-bar').style.visibility = 'hidden'
             root.querySelector('.b-meta').style.visibility = 'hidden'
             const hint = root.querySelector('.b-hint')
+            hint.hidden = false
             hint.textContent = T[lang][kind] || T[lang].net
             hint.style.color = 'rgba(241, 235, 223, 0.78)'
             hint.style.fontStyle = 'normal'
           },
         }
 
-        const manifest = window.__BOOT__
         if (!manifest) {
-          // développement : pas de manifeste, progression indicative jusqu'à la prise de relais
-          const t0 = performance.now()
-          const tick = () => {
-            if (attached) return
-            code = 0.9 * (1 - Math.exp(-(performance.now() - t0) / 900))
-            render()
-            requestAnimationFrame(tick)
-          }
-          tick()
+          // développement : les modules arrivent un à un, sans total connu d'avance ; chaque fichier reçu fait
+          // avancer la barre (approche asymptotique, jusqu'à la prise de relais par l'application)
+          let n = 0
+          try {
+            new PerformanceObserver((list) => {
+              if (attached) return
+              n += list.getEntries().length
+              code = 0.95 * (1 - Math.exp(-n / 60))
+              render()
+            }).observe({ type: 'resource', buffered: true })
+          } catch {}
           return
         }
         // production : téléchargement parallèle des fichiers, octet par octet ; le navigateur les reprend ensuite
         // depuis son cache lorsque le module d'entrée et ses dépendances sont chargés
-        const total = manifest.files.reduce((s, f) => s + f.size, 0) || 1
+        const total = codeBytes || 1
         let received = 0
         const pull = async (f) => {
           try {
@@ -268,6 +315,7 @@
         Promise.all(manifest.files.map(pull)).then(() => {
           code = 1
           render()
+          if (!attached) stage('start')
           for (const f of manifest.files) {
             if (!f.css) continue
             const link = document.createElement('link')

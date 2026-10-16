@@ -1,10 +1,37 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { BOOT_DATA, bootTextureUrl, type BootManifestEntry } from './src/engine/bootAssets'
+
+/** Octets des données attendues au démarrage (cartes de démarrage, catalogue d'étoiles), lus dans `public/`. */
+function bootAssetBytes(): number {
+  const size = (rel: string) => {
+    try {
+      return fs.statSync(path.resolve('public', rel)).size
+    } catch {
+      return 0
+    }
+  }
+  let bytes = size(BOOT_DATA.stars)
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.resolve('public/textures/manifest.json'), 'utf8')) as Record<string, BootManifestEntry>
+    for (const [id, e] of Object.entries(manifest)) {
+      const url = bootTextureUrl(id, e)
+      if (url) bytes += size(url)
+    }
+  } catch {
+    /* pas de catalogue des cartes : rendu procédural, rien à télécharger */
+  }
+  return bytes
+}
 
 /**
  * Écran de chargement d'index.html : au build, les balises de script et de style injectées par Vite sont
  * remplacées par un manifeste (fichiers et tailles en octets) que le script de démarrage télécharge en
- * mesurant la progression, avant de lancer le module d'entrée. La police du titre est préchargée.
+ * mesurant la progression, avant de lancer le module d'entrée. Le manifeste donne aussi le poids des données de
+ * démarrage, pour que la barre partage son avancée entre code et données selon leurs octets. La police du titre
+ * est préchargée.
  */
 function bootLoader(): Plugin {
   let base = './'
@@ -54,7 +81,7 @@ function bootLoader(): Plugin {
           html: stripped,
           tags: [
             ...(font ? fontTags(base + font) : []),
-            { tag: 'script', children: `window.__BOOT__=${JSON.stringify({ entry: base + entry.fileName, files })}`, injectTo: 'head' },
+            { tag: 'script', children: `window.__BOOT__=${JSON.stringify({ entry: base + entry.fileName, files, assets: bootAssetBytes() })}`, injectTo: 'head' },
           ],
         }
       },

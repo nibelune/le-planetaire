@@ -1,5 +1,6 @@
 import {
   DataTexture,
+  ImageLoader,
   LinearFilter,
   LinearMipmapLinearFilter,
   LoadingManager,
@@ -12,6 +13,8 @@ import {
 } from 'three'
 import { fetchOk } from '../data/load'
 import type { RingDef } from '../data/types'
+import { bootTextureUrl, EAGER_TEXTURES } from './bootAssets'
+import type { BootProgress } from './bootProgress'
 
 interface ManifestEntry {
   /** vignette (128 px) chargée au démarrage */
@@ -25,8 +28,6 @@ interface ManifestEntry {
 
 /** Textures non colorimétriques (données). */
 const DATA_TEXTURES = new Set(['earth_normal', 'earth_specular', 'earth_clouds', 'saturn_ring'])
-/** Textures chargées en 2k dès le démarrage : visibles d'emblée (ciel, Soleil) ou minuscules (anneaux). */
-const EAGER = new Set(['sun', 'milkyway', 'saturn_ring'])
 
 /** Niveaux de détail : vignette, carte 2k, haute résolution. */
 const THUMB = 0
@@ -41,7 +42,7 @@ const HI = 2
 export class TextureStore {
   manifest: Record<string, ManifestEntry> = {}
   readonly manager = new LoadingManager()
-  private loader = new TextureLoader(this.manager)
+  private imageLoader = new ImageLoader()
   private lazyLoader = new TextureLoader()
   private textures = new Map<string, Texture>()
   private level = new Map<string, number>()
@@ -51,7 +52,11 @@ export class TextureStore {
   /** échec d'un chargement : catalogue des cartes (rendu procédural) ou carte isolée */
   onError?: (kind: 'manifest' | 'texture') => void
 
-  constructor(private base: string) {
+  constructor(
+    private base: string,
+    /** progression en octets du démarrage (barre de chargement) */
+    private boot: BootProgress,
+  ) {
     this.manager.onError = () => this.onError?.('texture')
   }
 
@@ -88,12 +93,39 @@ export class TextureStore {
     if (cached) return cached
     const entry = this.manifest[id]
     if (!entry) return null
-    const thumb = !EAGER.has(id) && entry.thumb
-    const url = thumb ? entry.thumb : (entry.lo ?? entry.hi)
+    const thumb = !EAGER_TEXTURES.has(id) && !!entry.thumb
+    const url = bootTextureUrl(id, entry)
     if (!url) return null
-    const t = this.loader.load(this.base + url, (tex) => {
-      tex.needsUpdate = true
-    })
+    // téléchargée en suivant ses octets (barre de chargement), puis décodée comme le ferait TextureLoader ;
+    // le gestionnaire de chargement en est tenu informé (fin du démarrage)
+    const full = this.base + url
+    const t = new Texture()
+    this.manager.itemStart(full)
+    const fail = () => {
+      this.manager.itemError(full)
+      this.manager.itemEnd(full)
+    }
+    this.boot
+      .fetch(full, thumb ? 6e3 : 8e5, id === 'milkyway' ? 'milkyway' : id === 'sun' ? 'sun' : 'maps')
+      .then((res) => res.blob())
+      .then((blob) => {
+        const src = URL.createObjectURL(blob)
+        this.imageLoader.load(
+          src,
+          (image) => {
+            URL.revokeObjectURL(src)
+            t.image = image
+            t.needsUpdate = true
+            this.manager.itemEnd(full)
+          },
+          undefined,
+          () => {
+            URL.revokeObjectURL(src)
+            fail()
+          },
+        )
+      })
+      .catch(fail)
     this.configure(id, t)
     this.textures.set(id, t)
     this.level.set(id, thumb ? THUMB : entry.lo ? LO : HI)

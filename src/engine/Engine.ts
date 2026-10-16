@@ -21,6 +21,7 @@ import { LabelLayer, type RegionLabel } from './LabelLayer'
 import { rulerTicks, type RulerTick } from './scaleRuler'
 import { ScaleModel } from './ScaleModel'
 import { TextureStore } from './textures'
+import { BootProgress, type BootStage } from './bootProgress'
 import type { BodyNode } from './BodyNode'
 import type { LayerWeights, Layers } from './layers'
 import { Universe } from './Universe'
@@ -30,7 +31,8 @@ import { Universe } from './Universe'
 if (import.meta.hot) import.meta.hot.accept(() => location.reload())
 
 export interface EngineEvents {
-  onProgress?: (p: number) => void
+  /** progression du démarrage (0 → 1) et étape en cours, affichée sous la barre */
+  onProgress?: (p: number, stage?: BootStage | null) => void
   onTick?: (jd: number) => void
   onFocus?: (id: string) => void
   onSelect?: (id: string | null) => void
@@ -96,6 +98,8 @@ export class Engine {
   private lastClick = { t: -Infinity, x: 0, y: 0 }
   private disposed = false
   private ro?: ResizeObserver
+  /** progression du démarrage, en octets */
+  private readonly boot = new BootProgress()
   /** moniteur de performances (images/s, temps par image, mémoire, appels de dessin, triangles), chargé à la demande */
   private stats: { monitor: Stats; calls: Stats.Panel; tris: Stats.Panel } | null = null
   private statsOn = false
@@ -117,18 +121,16 @@ export class Engine {
     this.renderer.toneMapping = NoToneMapping
     this.renderer.setClearColor(0x000000, 1)
     this.canvasHost.appendChild(this.renderer.domElement)
-    this.store = new TextureStore(this.base)
+    this.store = new TextureStore(this.base, this.boot)
     this.store.onError = (kind) => this.notice(kind === 'manifest' ? 'manifest' : 'textures')
   }
 
   async init(): Promise<void> {
     await this.store.init(this.renderer)
     if (this.disposed) return
-    let total = 0
-    this.store.manager.onProgress = (_url, loaded, count) => {
-      total = count
-      this.events.onProgress?.(Math.min(0.98, loaded / Math.max(1, total)))
-    }
+    // barre de chargement : octets reçus des cartes de démarrage et du catalogue d'étoiles ; terminée quand toutes
+    // les cartes sont là
+    this.boot.onChange = (p, stage) => this.events.onProgress?.(Math.min(0.98, p), stage)
     this.store.manager.onLoad = () => {
       this.events.onProgress?.(1)
       this.loadSecondary()
@@ -380,7 +382,7 @@ export class Engine {
   }
 
   private loadStars(): void {
-    this.starfield.loadStars(this.base, this.renderer.getPixelRatio()).catch((e) => this.notice('stars', e))
+    this.starfield.loadStars(this.base, this.renderer.getPixelRatio(), (url) => this.boot.fetch(url, 2.6e5, 'stars')).catch((e) => this.notice('stars', e))
   }
 
   private loadTracks(): void {

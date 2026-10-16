@@ -15,6 +15,7 @@ import { eqjToScene, raDecToEqj } from '../astro/frames'
 import type { TextureStore } from '../engine/textures'
 import { MILKYWAY_FRAG, MILKYWAY_VERT, STARS_FRAG, STARS_VERT } from '../shaders/sky'
 import { fetchOk } from '../data/load'
+import { BOOT_DATA } from '../engine/bootAssets'
 
 /** Description d'un panorama du ciel (écrite par scripts/fetch-assets.mjs dans le manifeste). */
 interface SkyMeta {
@@ -78,8 +79,9 @@ export class Starfield {
     }
   }
 
-  async loadStars(base: string, pixelRatio: number): Promise<void> {
-    const res = await fetchOk(base + 'data/stars.json')
+  /** `load` : téléchargement du catalogue (par défaut un simple fetch ; le moteur y suit la barre de chargement). */
+  async loadStars(base: string, pixelRatio: number, load: (url: string) => Promise<Response> = fetchOk): Promise<void> {
+    const res = await load(base + BOOT_DATA.stars)
     const json = (await res.json()) as { stars: [number, number, number, number][]; names: [number, string][] }
     const n = json.stars.length
     const pos = new Float32Array(n * 3)

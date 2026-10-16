@@ -481,3 +481,37 @@ describe('Recherche', () => {
     expect(ids('zzzz')).toEqual([])
   })
 })
+
+describe('Barre de chargement', () => {
+  it('avance à chaque morceau reçu, en octets, et atteint 100 % une fois les fichiers reçus', async () => {
+    const { BootProgress } = await import('../src/engine/bootProgress')
+    const realFetch = globalThis.fetch
+    // deux fichiers : 3 morceaux de 100 octets (taille annoncée), puis 1 fichier de 50 octets sans taille annoncée
+    globalThis.fetch = (async (url: string) => {
+      const sizes = url === 'a' ? [100, 100, 100] : [50]
+      const body = new ReadableStream<Uint8Array>({
+        start(c) {
+          for (const n of sizes) c.enqueue(new Uint8Array(n))
+          c.close()
+        },
+      })
+      return new Response(body, { headers: url === 'a' ? { 'Content-Length': '300' } : {} })
+    }) as typeof fetch
+    try {
+      const boot = new BootProgress()
+      const seen: number[] = []
+      boot.onChange = (p) => seen.push(p)
+      const [a, b] = await Promise.all([boot.fetch('a', 1000, 'sun'), boot.fetch('b', 50, 'stars')])
+      expect((await a.blob()).size).toBe(300)
+      expect((await b.blob()).size).toBe(50)
+      expect(boot.value).toBe(1)
+      // plus rien n'est attendu : aucune étape ne retient la barre
+      expect(boot.stage).toBe(null)
+      // des valeurs intermédiaires, entre 0 et 1, et une fin à 1
+      expect(seen.some((p) => p > 0 && p < 1)).toBe(true)
+      expect(seen[seen.length - 1]).toBe(1)
+    } finally {
+      globalThis.fetch = realFetch
+    }
+  })
+})
