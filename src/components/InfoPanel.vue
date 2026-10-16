@@ -280,7 +280,17 @@ function goParent() {
 
 <template>
   <Transition name="slide">
-    <aside v-if="def && app.ui.infoOpen" :key="def.id" class="info glass" data-ui-block data-panel="info" :aria-label="def.name[app.lang]">
+    <!-- pendant le vol vers le corps, la fiche est déjà en place (le cadrage lui réserve sa place) mais invisible -->
+    <aside
+      v-if="def && app.ui.infoOpen"
+      :key="def.id"
+      class="info glass"
+      :class="{ pending: app.ui.infoPending }"
+      :data-ui-block="app.ui.infoPending ? undefined : ''"
+      data-panel="info"
+      :aria-label="def.name[app.lang]"
+      :aria-hidden="app.ui.infoPending || undefined"
+    >
       <header>
         <div class="eyebrow cat">{{ cat }}</div>
         <h2 class="display title">{{ def.name[app.lang] }}</h2>
@@ -660,6 +670,16 @@ dd.live::before {
 .slide-leave-active {
   transition: transform 0.55s var(--ease), opacity 0.45s var(--ease);
 }
+/* en attente de la fin du vol : invisible, puis elle glisse en place comme à son ouverture */
+.info {
+  transition: transform 0.55s var(--ease), opacity 0.45s var(--ease), visibility 0s;
+}
+.info.pending {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(30px);
+  transition: none;
+}
 .slide-enter-from,
 .slide-leave-to {
   transform: translateX(30px);
@@ -679,7 +699,8 @@ dd.live::before {
     font-size: 25px;
   }
   .slide-enter-from,
-  .slide-leave-to {
+  .slide-leave-to,
+  .info.pending {
     transform: translateY(30px);
   }
   .reopen {
@@ -708,7 +729,8 @@ dd.live::before {
     padding: 14px 16px 18px;
   }
   .slide-enter-from,
-  .slide-leave-to {
+  .slide-leave-to,
+  .info.pending {
     transform: translateX(30px);
   }
   /* fiche fermée : la pastille se range en bas à droite, centrée sur la hauteur de la barre du temps, sans jamais

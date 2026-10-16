@@ -35,7 +35,10 @@ export interface EngineEvents {
   onProgress?: (p: number, stage?: BootStage | null) => void
   onTick?: (jd: number) => void
   onFocus?: (id: string) => void
-  onSelect?: (id: string | null) => void
+  /** sélection d'un corps ; `flying` : un vol vers lui commence (sa fiche attend l'arrivée) */
+  onSelect?: (id: string | null, flying: boolean) => void
+  /** fin du vol vers le corps sélectionné : arrivée, ou interruption par l'utilisateur */
+  onArrive?: () => void
   onHover?: (id: string | null) => void
   /** nuage des satellites chargé : flottes et nombre total */
   onSwarm?: (fleets: { id: string; count: number }[], total: number) => void
@@ -309,18 +312,19 @@ export class Engine {
   }
 
   // ------------------------------------------------------------------------------ API
-  select(id: string | null): void {
+  select(id: string | null, flying = false): void {
     if (!this.universe) return
     this.universe.selectedId = id
-    this.events.onSelect?.(id)
+    this.events.onSelect?.(id, flying)
   }
 
   focus(id: string, opts: { distance?: number; duration?: number } = {}): void {
     const n = this.universe?.node(id)
     if (!n) return
-    this.select(id)
     // hors de la période couverte (sondes) : fiche seule, sans vol
-    if (n.valid) this.rig.flyTo(n, this.universe.sunNode, this.scale, opts)
+    if (!n.valid) return this.select(id)
+    this.rig.flyTo(n, this.universe.sunNode, this.scale, { ...opts, onEnd: () => this.events.onArrive?.() })
+    this.select(id, true)
   }
 
   /** Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour). */

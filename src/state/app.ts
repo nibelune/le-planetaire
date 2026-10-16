@@ -63,6 +63,8 @@ export const app = reactive({
     layersOpen: false,
     /** fiche du corps sélectionné : se ferme et se rouvre sans toucher à la sélection */
     infoOpen: false,
+    /** fiche ouverte mais encore invisible : elle attend la fin du vol vers son corps */
+    infoPending: false,
     /** message d'accueil (à chaque visite, sauf « Ne plus afficher »), à la fin du travelling d'ouverture */
     welcomeOpen: false,
     /** fenêtre des réglages, de l'aide et des crédits, et son onglet */

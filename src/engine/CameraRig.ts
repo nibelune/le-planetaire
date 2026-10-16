@@ -37,7 +37,8 @@ interface Flight {
   /** distance d'arrivée calculée (et non imposée) : recalculée si les panneaux changent pendant le vol */
   auto: boolean
   scale: ScaleModel
-  onArrive?: () => void
+  /** fin du vol : arrivée, ou interruption par l'utilisateur (pas lorsqu'un autre vol le remplace) */
+  onEnd?: () => void
 }
 
 const _a = new Vector3()
@@ -92,7 +93,7 @@ export class CameraRig {
     this.focus = initial
     this.camera.position.set(0, 300, 900)
     this.controls.addEventListener('start', () => {
-      if (this.flight) this.finishFlight(false)
+      if (this.flight) this.finishFlight('cancelled')
     })
   }
 
@@ -223,9 +224,9 @@ export class CameraRig {
       .normalize()
   }
 
-  flyTo(target: BodyNode, sun: BodyNode, scale: ScaleModel, opts: { distance?: number; duration?: number; onArrive?: () => void } = {}): void {
+  flyTo(target: BodyNode, sun: BodyNode, scale: ScaleModel, opts: { distance?: number; duration?: number; onEnd?: () => void } = {}): void {
     const from = this.flight ? this.flight.to : this.focus
-    if (this.flight) this.finishFlight(false)
+    if (this.flight) this.finishFlight('replaced')
     const d0 = this.camera.position.length()
     const d1 = opts.distance ?? this.framingDistance(target, scale)
     const travel = Math.max(1e-9, from.display.distanceTo(target.display))
@@ -245,7 +246,7 @@ export class CameraRig {
       mid: 0.7 * travel > Math.max(d0, d1) ? 0.7 * travel : 0,
       auto: opts.distance === undefined,
       scale,
-      onArrive: opts.onArrive,
+      onEnd: opts.onEnd,
     }
     this.controls.enabled = false
     this.focus = target
@@ -255,13 +256,13 @@ export class CameraRig {
     this.onFocusChange?.(target)
   }
 
-  private finishFlight(arrived: boolean): void {
+  private finishFlight(how: 'arrived' | 'cancelled' | 'replaced'): void {
     const f = this.flight
     if (!f) return
     this.flight = null
     this.controls.enabled = true
     this.controls.target.set(0, 0, 0)
-    if (arrived) f.onArrive?.()
+    if (how !== 'replaced') f.onEnd?.()
   }
 
   /** Conserve le cadrage lors d'un changement d'échelle (atlas ↔ réel). */
@@ -314,7 +315,7 @@ export class CameraRig {
       this.camera.lookAt(0, 0, 0)
       if (f.t >= 1) {
         this.origin.copy(f.to.display)
-        this.finishFlight(true)
+        this.finishFlight('arrived')
       }
     } else {
       this.origin.copy(this.focus.display)
