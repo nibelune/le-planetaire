@@ -16,22 +16,16 @@ const results = computed(() => searchBodies(query.value, app.lang))
 const open = computed(() => focused.value && !!query.value.trim())
 
 watch(query, () => (activeIndex.value = 0))
-/**
- * Le champ prend la main (touche « / », loupe du téléphone). Appelée dans le geste même : sur iPhone, le clavier
- * ne s'ouvre que si le champ est focalisé pendant le geste, d'où un champ fermé resté focalisable (voir TopBar).
- */
+/** Le champ prend la main (touche « / »). */
 function focusInput() {
-  app.ui.searchOpen = true
   input.value?.focus()
   input.value?.select()
 }
-/** Referme le champ (téléphone) : saisie effacée, clavier rangé. */
+/** Saisie effacée, clavier rangé. */
 function close() {
   query.value = ''
   input.value?.blur()
-  app.ui.searchOpen = false
 }
-defineExpose({ focusInput, close })
 watch(() => app.ui.searchFocus, focusInput)
 
 /** Choix d'une suggestion : vol vers le corps et ouverture de sa fiche. */
@@ -51,8 +45,6 @@ function point(i: number) {
 function onBlur() {
   focused.value = false
   hover(null)
-  // téléphone : le champ ouvert par la loupe se referme s'il est resté vide
-  if (!query.value.trim()) app.ui.searchOpen = false
 }
 function onKey(ev: KeyboardEvent) {
   const n = results.value.length
@@ -151,6 +143,12 @@ function onKey(ev: KeyboardEvent) {
 .field input::-webkit-search-cancel-button {
   filter: invert(0.7);
   cursor: pointer;
+}
+/* raccourci « / » : inutile sur écran tactile, sans clavier */
+@media (pointer: coarse) {
+  kbd {
+    display: none;
+  }
 }
 kbd {
   font-family: var(--font-ui);

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { markRaw, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import CreditsContent from './components/CreditsContent.vue'
 import InfoPanel from './components/InfoPanel.vue'
 import Notices from './components/Notices.vue'
-import Modal from './components/Modal.vue'
+import Settings from './components/Settings.vue'
 import ScaleLegend from './components/ScaleLegend.vue'
 import ScaleToast from './components/ScaleToast.vue'
 import TimeBar from './components/TimeBar.vue'
@@ -183,10 +182,7 @@ function measureInsets(): [number, number, number, number] {
   let bottom = 0
   // outils et recherche : ne comptent que lorsqu'ils barrent le haut de l'écran (mobile), pas au centre ou dans un coin
   let top = 0
-  // (sur téléphone, le champ de recherche fermé n'est qu'un calque transparent : il ne compte pas)
-  const phoneSearchHidden = !app.ui.searchOpen && window.matchMedia('(max-width: 720px)').matches
   for (const el of document.querySelectorAll<HTMLElement>('[data-panel="tools"], [data-panel="search"]')) {
-    if (el.dataset.panel === 'search' && phoneSearchHidden) continue
     if (el.offsetWidth > w / 2) top = Math.max(top, el.getBoundingClientRect().bottom)
   }
   // barre du temps : de même en bas (mobile) ; fiche fermée, l'astre est centré au-dessus d'elle
@@ -200,8 +196,8 @@ function measureInsets(): [number, number, number, number] {
   return [0, right, bottom, top]
 }
 watch(
-  () => [app.selectedId, app.ui.infoOpen, app.ui.searchOpen, app.introDone, winW.value, winH.value] as const,
-  async ([, , , intro]) => {
+  () => [app.selectedId, app.ui.infoOpen, app.introDone, winW.value, winH.value] as const,
+  async ([, , intro]) => {
     const e = engineRef.value
     if (!e) return
     if (!intro) return e.setInsets(0, 0, 0, 0)
@@ -232,8 +228,8 @@ function onKey(ev: KeyboardEvent) {
     // corps de la fiche ouverte, sinon corps centré par un simple clic
     e.focus(app.selectedId ?? app.focusId)
   } else if (k === 'Escape') {
-    if (app.ui.helpOpen || app.ui.creditsOpen || app.ui.layersOpen) {
-      app.ui.helpOpen = app.ui.creditsOpen = app.ui.layersOpen = false
+    if (app.ui.settingsOpen || app.ui.layersOpen) {
+      app.ui.settingsOpen = app.ui.layersOpen = false
     } else if (app.selectedId && app.ui.infoOpen) app.ui.infoOpen = false
     else e.overview()
   } else if (k === '/') {
@@ -256,7 +252,12 @@ function onKey(ev: KeyboardEvent) {
     app.layers.satellites = app.layers.satcloud = on
   }
   else if (k === 'e' || k === 'E') app.scaleMode = app.scaleMode === 'atlas' ? 'real' : 'atlas'
-  else if (k === '?' || k === 'h' || k === 'H') app.ui.helpOpen = !app.ui.helpOpen
+  // aide : la fenêtre des réglages, sur l'onglet Aide (une seconde frappe la referme)
+  else if (k === '?' || k === 'h' || k === 'H') {
+    const onHelp = app.ui.settingsOpen && app.ui.settingsTab === 'help'
+    app.ui.settingsTab = 'help'
+    app.ui.settingsOpen = !onHelp
+  }
 }
 onMounted(() => window.addEventListener('keydown', onKey))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
@@ -277,17 +278,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
     <Notices />
   </div>
 
-  <Modal :open="app.ui.helpOpen" :title="tr.helpTitle" @close="app.ui.helpOpen = false">
-    <dl class="help">
-      <template v-for="[k, v] in tr.helpRows" :key="k">
-        <dt><kbd>{{ k }}</kbd></dt>
-        <dd>{{ v }}</dd>
-      </template>
-    </dl>
-  </Modal>
-  <Modal :open="app.ui.creditsOpen" :title="tr.creditsTitle" @close="app.ui.creditsOpen = false">
-    <CreditsContent />
-  </Modal>
+  <Settings />
   <Welcome />
 
 </template>
@@ -325,31 +316,5 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 }
 .chrome > :deep(.topbar) {
   pointer-events: none;
-}
-.help {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0;
-  margin: 0;
-}
-.help dt,
-.help dd {
-  padding: 9px 0;
-  border-bottom: 1px solid var(--hairline);
-}
-.help dd {
-  margin: 0 0 0 18px;
-  color: var(--text-2);
-  font-size: 13px;
-}
-.help kbd {
-  font-family: var(--font-ui);
-  font-size: 11px;
-  letter-spacing: 0.06em;
-  padding: 3px 8px;
-  border: 1px solid var(--hairline-strong);
-  border-radius: 6px;
-  color: var(--gold);
-  white-space: nowrap;
 }
 </style>

@@ -3,8 +3,11 @@ import { nextTick, ref, watch } from 'vue'
 import { tr } from '../i18n'
 import Icon from './Icon.vue'
 
-/** `noClose` : pas de croix (la fenêtre a son propre bouton pour se fermer) ; le titre est alors centré. */
-const props = defineProps<{ open: boolean; title: string; noClose?: boolean }>()
+/**
+ * `noClose` : pas de croix (la fenêtre a son propre bouton pour se fermer) ; le titre est alors centré.
+ * `fixed` : hauteur constante (fenêtre à onglets : les onglets ne bougent pas d'un contenu à l'autre).
+ */
+const props = defineProps<{ open: boolean; title: string; noClose?: boolean; fixed?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 // accessibilité : le focus entre dans la fenêtre à l'ouverture et revient où il était à la fermeture
@@ -32,7 +35,7 @@ watch(
     <!-- Échap ferme la fenêtre, et seulement elle : sans .stop, les raccourcis de l'atlas ramèneraient en plus
          à la vue d'ensemble -->
     <div v-if="open" class="backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
-      <div ref="dialog" class="dialog glass" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
+      <div ref="dialog" class="dialog glass" :class="{ fixed }" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
         <header :class="{ centered: noClose }">
           <h2 class="display">{{ title }}</h2>
           <button v-if="!noClose" ref="closeBtn" class="x" :aria-label="tr.close" @click="emit('close')"><Icon name="close" :size="18" /></button>
@@ -60,6 +63,9 @@ watch(
   display: flex;
   flex-direction: column;
   background: var(--glass-strong);
+}
+.dialog.fixed {
+  height: min(78vh, 720px);
 }
 header {
   display: flex;

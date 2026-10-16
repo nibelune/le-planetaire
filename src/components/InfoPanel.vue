@@ -641,13 +641,6 @@ dd.live::before {
   transform: translateX(30px);
   opacity: 0;
 }
-/* largeur moyenne : la recherche a sa propre ligne (voir TopBar), la fiche commence en dessous */
-@media (max-width: 860px) and (min-width: 721px) {
-  .info,
-  .reopen {
-    top: 132px;
-  }
-}
 @media (max-width: 720px) {
   .info {
     top: auto;

@@ -23,7 +23,6 @@ defineProps<{ name: string; size?: number }>()
     <template v-else-if="name === 'calendar'"><rect x="4" y="5.5" width="16" height="14" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></template>
     <template v-else-if="name === 'search'"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15l5 5" /></template>
     <template v-else-if="name === 'layers'"><path d="M12 4l9 4.5-9 4.5-9-4.5z" /><path d="M3 12.5l9 4.5 9-4.5" /><path d="M3 16.5l9 4.5 9-4.5" opacity=".6" /></template>
-    <template v-else-if="name === 'help'"><circle cx="12" cy="12" r="8.5" /><path d="M9.6 9.5a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8v.5" /><circle cx="12" cy="16.8" r=".6" fill="currentColor" /></template>
     <template v-else-if="name === 'info'"><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5.5" /><circle cx="12" cy="7.8" r=".6" fill="currentColor" /></template>
     <template v-else-if="name === 'close'"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></template>
     <!-- échelle réelle : deux flèches qui s'écartent d'un trait central (les distances se déploient) -->
@@ -32,7 +31,8 @@ defineProps<{ name: string; size?: number }>()
     <template v-else-if="name === 'menu'"><path d="M4 7h16M4 12h16M4 17h10" /></template>
     <template v-else-if="name === 'chevron'"><path d="M9 6l6 6-6 6" /></template>
     <template v-else-if="name === 'globe'"><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.6 2.6 2.6 14.4 0 17M12 3.5c-2.6 2.6-2.6 14.4 0 17" /></template>
-    <template v-else-if="name === 'credits'"><path d="M6 4.5h9l3 3v12H6z" /><path d="M15 4.5v3h3M9 11h6M9 14.5h6M9 18h4" /></template>
+    <!-- réglages : deux curseurs (pas d'engrenage, qui ressemblerait à un soleil) -->
+    <template v-else-if="name === 'sliders'"><path d="M4 8h9M17 8h3M4 16h3M11 16h9" /><circle cx="15" cy="8" r="2" /><circle cx="9" cy="16" r="2" /></template>
     <template v-else-if="name === 'spark'"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" /></template>
   </svg>
 </template>

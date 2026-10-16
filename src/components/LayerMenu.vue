@@ -5,7 +5,8 @@ import { tr } from '../i18n'
 import { app } from '../state/app'
 
 const root = ref<HTMLElement>()
-/** calques généraux ; ceux des satellites artificiels se règlent dans la fiche de la Terre */
+/** calques généraux ; ceux des satellites artificiels se règlent dans la fiche de la Terre, la Voie lactée et la
+ * qualité dans les réglages */
 const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'landers', 'heliosphere']
 
 function onDoc(e: PointerEvent) {
@@ -24,18 +25,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
       <input v-model="app.layers[k]" type="checkbox" />
       <i />
     </label>
-    <label class="range">
-      <span>{{ tr.milkyWay }}</span>
-      <input v-model.number="app.milkyWay" type="range" min="0" max="2" step="0.05" :aria-label="tr.milkyWay" />
-    </label>
-
-    <section class="quality">
-      <div class="eyebrow head">{{ tr.quality.title }}</div>
-      <div class="seg">
-        <button :class="{ on: app.quality === 'high' }" @click="app.quality = 'high'">{{ tr.quality.high }}</button>
-        <button :class="{ on: app.quality === 'medium' }" @click="app.quality = 'medium'">{{ tr.quality.medium }}</button>
-      </div>
-    </section>
   </div>
 </template>
 
@@ -66,76 +55,5 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 }
 .head {
   margin: 4px 0 8px;
-}
-/* section après les calques généraux (qualité) : un simple filet la sépare */
-.quality {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--hairline);
-}
-.range {
-  display: grid;
-  gap: 8px;
-  padding: 10px 0 2px;
-  font-size: 13px;
-  color: var(--text-2);
-}
-.range input {
-  width: 100%;
-  height: 17px;
-  appearance: none;
-  -webkit-appearance: none;
-  background: transparent;
-  cursor: pointer;
-}
-.range input::-webkit-slider-runnable-track {
-  height: 3px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, var(--gold-soft), rgba(255, 255, 255, 0.12));
-}
-.range input::-moz-range-track {
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.12);
-}
-.range input::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  width: 13px;
-  height: 13px;
-  margin-top: -5px;
-  border-radius: 50%;
-  background: var(--gold);
-  box-shadow: 0 0 8px var(--gold-glow);
-}
-.range input::-moz-range-thumb {
-  width: 13px;
-  height: 13px;
-  border: 0;
-  border-radius: 50%;
-  background: var(--gold);
-}
-.seg {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  background: rgba(0, 0, 0, 0.35);
-  border-radius: 9px;
-}
-.seg button {
-  flex: 1;
-  padding: 6px;
-  border-radius: 7px;
-  font-size: 12px;
-  color: var(--text-3);
-}
-.seg button.on {
-  background: var(--gold-soft);
-  color: var(--gold);
-}
-.hint {
-  margin: 14px 0 0;
-  font-size: 11.5px;
-  line-height: 1.45;
-  color: var(--text-3);
 }
 </style>

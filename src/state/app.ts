@@ -65,11 +65,10 @@ export const app = reactive({
     infoOpen: false,
     /** message d'accueil (à chaque visite, sauf « Ne plus afficher »), à la fin du travelling d'ouverture */
     welcomeOpen: false,
-    helpOpen: false,
-    creditsOpen: false,
+    /** fenêtre des réglages, de l'aide et des crédits, et son onglet */
+    settingsOpen: false,
+    settingsTab: 'settings' as 'settings' | 'help' | 'credits',
     searchFocus: 0,
-    /** téléphone : champ de recherche affiché (la loupe de la barre d'outils l'ouvre) */
-    searchOpen: false,
     /** moniteur de performances de three.js (touche P) */
     stats: false,
   },
