@@ -75,7 +75,7 @@ export class Engine {
   heliosphere!: Heliosphere
   readonly constellations = new Constellations()
   labels!: LabelLayer
-  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: false, kuiper: false, comets: true, spacecraft: false, dwarfs: true, satellites: true, satcloud: true, landers: true, heliosphere: false, constellations: false, starNames: false }
+  layers: Layers = { orbits: true, trails: true, labels: true, moons: true, minorMoons: true, belts: false, kuiper: false, comets: true, spacecraft: false, dwarfs: true, satellites: true, satcloud: true, landers: true, heliosphere: true, constellations: false, starNames: false }
   /** avancement linéaire de chaque fondu de calque, et poids adoucis qui en découlent */
   private layerProgress = Object.fromEntries(Object.entries(this.layers).map(([k, on]) => [k, on ? 1 : 0])) as LayerWeights
   private layerWeights = { ...this.layerProgress }

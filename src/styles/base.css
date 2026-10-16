@@ -322,11 +322,11 @@ input {
   display: none;
 }
 
-/* moniteur de performances de three.js (touche P) : sous le titre, transparent aux clics */
+/* moniteur de performances de three.js (touche P) : en bas à droite, transparent aux clics */
 .stats-monitor {
   position: fixed;
-  left: var(--gutter);
-  top: 76px;
+  right: var(--gutter);
+  bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px));
   display: flex;
   gap: 2px;
   opacity: 0.85;
@@ -336,8 +336,9 @@ input {
 .stats-monitor[hidden] {
   display: none;
 }
+/* écran étroit : au-dessus de la barre du temps, qui occupe toute la largeur */
 @media (max-width: 720px) {
   .stats-monitor {
-    top: 124px;
+    bottom: calc(var(--gutter) + 72px + env(safe-area-inset-bottom, 0px));
   }
 }
