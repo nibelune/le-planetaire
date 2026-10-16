@@ -246,6 +246,7 @@ const fr = {
   creditsTitle: 'Sources & crédits',
   creditsIntro:
     'Positions calculées en temps réel : planètes, Lune et satellites galiléens par Astronomy Engine (VSOP87, ELP, L1.2) ; satellites par les éléments orbitaux moyens du JPL ; petits corps par la base SBDB du JPL ; sondes par les éphémérides JPL Horizons.',
+  creditsMade: 'Réalisation',
   creditsData: 'Données',
   creditsTextures: 'Cartes de surface',
   creditsCode: 'Logiciel',
@@ -497,6 +498,7 @@ const en: Dict = {
   creditsTitle: 'Sources & credits',
   creditsIntro:
     'Positions are computed live: planets, the Moon and the Galilean moons with Astronomy Engine (VSOP87, ELP, L1.2); other moons from JPL mean orbital elements; small bodies from the JPL SBDB; spacecraft from JPL Horizons ephemerides.',
+  creditsMade: 'Created by',
   creditsData: 'Data',
   creditsTextures: 'Surface maps',
   creditsCode: 'Software',

@@ -29,6 +29,10 @@ const software = ['Vue 3 (MIT)', 'three.js (MIT)', 'postprocessing (Zlib)', 'ast
 <template>
   <div class="credits">
     <p class="intro display">{{ tr.creditsIntro }}</p>
+    <h3 class="eyebrow">{{ tr.creditsMade }}</h3>
+    <ul>
+      <li><a class="author" href="mailto:benoit.schiex@proton.me">Benoît Schiex</a></li>
+    </ul>
     <h3 class="eyebrow">{{ tr.creditsData }}</h3>
     <ul>
       <li v-for="[a, b] in data" :key="a">
@@ -74,6 +78,17 @@ li {
 strong {
   font-weight: 500;
   color: var(--text-1);
+}
+.author {
+  align-self: flex-start;
+  font-size: 13px;
+  color: var(--gold);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(216, 182, 115, 0.35);
+  transition: border-color 0.2s;
+}
+.author:hover {
+  border-bottom-color: var(--gold);
 }
 .soft {
   font-size: 12.5px;
