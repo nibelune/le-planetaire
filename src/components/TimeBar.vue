@@ -71,7 +71,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 </script>
 
 <template>
-  <div class="timebar glass-shell" data-ui-block>
+  <div class="timebar glass-shell" data-ui-block data-panel="timebar">
     <div class="controls">
       <button class="btn" :class="{ on: app.direction < 0 }" :title="tr.time.reverse" :aria-label="tr.time.reverse" @click="reverse"><Icon name="reverse" :size="16" /></button>
       <button class="btn" :title="tr.time.slower" :aria-label="tr.time.slower" @click="slower"><Icon name="slower" :size="15" /></button>

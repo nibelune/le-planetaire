@@ -175,10 +175,13 @@ function measureInsets(): [number, number, number, number] {
   for (const el of document.querySelectorAll<HTMLElement>('[data-panel="tools"], [data-panel="search"]')) {
     if (el.offsetWidth > w / 2) top = Math.max(top, el.getBoundingClientRect().bottom)
   }
+  // barre du temps : de même en bas (mobile) ; fiche fermée, l'astre est centré au-dessus d'elle
+  const timebar = document.querySelector<HTMLElement>('[data-panel="timebar"]')
+  if (timebar && timebar.offsetWidth > w / 2) bottom = h - timebar.getBoundingClientRect().top
   const info = app.selectedId && app.ui.infoOpen ? document.querySelector<HTMLElement>('[data-panel="info"]') : null
   if (info) {
     if (info.offsetWidth < w / 2) right = w - info.offsetLeft
-    else bottom = h - info.offsetTop
+    else bottom = Math.max(bottom, h - info.offsetTop)
   }
   return [0, right, bottom, top]
 }
