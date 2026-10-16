@@ -55,8 +55,8 @@ watch(
   z-index: 15;
   pointer-events: none;
 }
-/* écran étroit : sous la recherche, qui a sa propre ligne */
-@media (max-width: 720px) {
+/* écran étroit : sous la recherche, qui a sa propre ligne (voir TopBar) */
+@media (max-width: 860px) {
   .notices {
     top: calc(var(--gutter) + 112px + env(safe-area-inset-top, 0px));
   }

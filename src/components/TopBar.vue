@@ -67,6 +67,8 @@ function overview() {
 .brand {
   grid-area: brand;
   justify-self: start;
+  /* le titre ne se coupe jamais : c'est la recherche qui cède de la place */
+  white-space: nowrap;
 }
 .find {
   grid-area: find;
@@ -153,14 +155,22 @@ function overview() {
 .layers-wrap {
   position: relative;
 }
-/* écran étroit : la recherche passe sur sa propre ligne, sous le titre et les outils */
-@media (max-width: 720px) {
+/* largeur moyenne : l'intitulé « Échelle » s'efface pour laisser de la place à la recherche */
+@media (max-width: 1100px) {
+  .seg-label {
+    display: none;
+  }
+}
+/* plus étroit : la recherche passe sur sa propre ligne, sous le titre et les outils */
+@media (max-width: 860px) {
   .topbar {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas: 'brand tools' 'find find';
     column-gap: 10px;
     row-gap: 10px;
   }
+}
+@media (max-width: 720px) {
   .titles .sub {
     display: none;
   }
@@ -170,9 +180,6 @@ function overview() {
   }
   .segmented button {
     padding: 5px 8px;
-  }
-  .seg-label {
-    display: none;
   }
   .tool {
     min-width: 30px;
