@@ -107,27 +107,24 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
       </button>
       <button class="btn" :title="tr.time.faster" :aria-label="tr.time.faster" @click="faster"><Icon name="faster" :size="15" /></button>
     </div>
-    <div class="readout">
-      <div class="date display">{{ dateText }}</div>
-      <div class="sub">
+    <!-- la date ouvre le calendrier -->
+    <button
+      class="readout"
+      :class="{ open: pickerOpen }"
+      data-date-toggle
+      :title="tr.time.pick"
+      :aria-expanded="pickerOpen"
+      @click="pickerOpen = !pickerOpen"
+    >
+      <span class="date display">{{ dateText }}</span>
+      <span class="sub">
         <span class="time">{{ timeText }}</span>
         <span class="dot">·</span>
         <span class="rate" :class="{ rev: app.direction < 0, paused: !app.playing }">{{ app.direction < 0 ? '−' : '' }}{{ rate }}</span>
-      </div>
-    </div>
+      </span>
+    </button>
     <div class="controls extra">
       <button class="btn" :title="tr.time.now" :aria-label="tr.time.now" @click="now"><Icon name="now" :size="16" /></button>
-      <button
-        class="btn"
-        :class="{ open: pickerOpen }"
-        data-date-toggle
-        :title="tr.time.pick"
-        :aria-label="tr.time.pick"
-        :aria-expanded="pickerOpen"
-        @click="pickerOpen = !pickerOpen"
-      >
-        <Icon name="calendar" :size="16" />
-      </button>
       <Transition name="pop"><DatePicker v-if="pickerOpen" @close="pickerOpen = false" /></Transition>
     </div>
   </div>
@@ -193,8 +190,27 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
   color: var(--gold);
 }
 .readout {
+  display: block;
   min-width: 228px;
+  padding: 2px 8px;
+  border-radius: 10px;
   text-align: center;
+  transition: background 0.2s;
+}
+/* la date ouvre le calendrier : elle se signale au survol, et reste dorée pendant qu'il est ouvert */
+.readout:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.readout .date {
+  transition: color 0.2s;
+}
+.readout:hover .date,
+.readout.open .date {
+  color: var(--gold);
+}
+.date,
+.sub {
+  display: block;
 }
 .date {
   font-size: 17.5px;
@@ -288,6 +304,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
     align-items: baseline;
     gap: 10px;
     min-width: 0;
+    padding: 0 8px;
   }
   .date {
     font-size: 14px;
@@ -325,6 +342,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
     display: block;
     flex: none;
     min-width: 150px;
+    padding: 0 8px;
   }
   .date {
     font-size: 15px;

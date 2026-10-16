@@ -720,7 +720,7 @@ dd.live::before {
   }
 }
 /* … et, sur un écran trop étroit pour la loger à côté de la barre du temps, elle s'arrête au-dessus */
-@media (orientation: landscape) and (max-height: 500px) and (max-width: 819.98px) {
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 779.98px) {
   .info {
     bottom: calc(var(--bottom-gap) + var(--timebar-h) + 8px);
   }

@@ -286,7 +286,7 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
 .picker {
   position: absolute;
   right: -14px;
-  bottom: calc(100% + 18px);
+  bottom: calc(100% + 26px);
   width: 300px;
   padding: 12px 14px 12px;
   border-radius: 16px;
@@ -494,7 +494,7 @@ footer {
     position: absolute;
     left: auto;
     right: -12px;
-    bottom: calc(100% + 12px);
+    bottom: calc(100% + 20px);
     width: 280px;
     padding: 8px 12px;
     max-height: calc(100dvh - var(--bottom-gap) - var(--timebar-h) - 12px - var(--gutter));
