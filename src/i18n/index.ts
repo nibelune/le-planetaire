@@ -3,6 +3,7 @@ import type { Lang } from '../data/types'
 import { app } from '../state/app'
 
 const fr = {
+  appName: 'Le planétaire',
   appSubtitle: 'Atlas du système solaire',
   search: 'Trouver un corps céleste…',
   noResult: 'Aucun résultat',
@@ -242,6 +243,7 @@ const fr = {
 type Dict = typeof fr
 
 const en: Dict = {
+  appName: 'The Orrery',
   appSubtitle: 'An atlas of the Solar System',
   search: 'Find a celestial body…',
   noResult: 'No match',

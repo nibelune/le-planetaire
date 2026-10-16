@@ -136,6 +136,8 @@ watch(
   () => app.lang,
   (l) => {
     if (engineRef.value) engineRef.value.lang = l
+    // nom de l'application dans la langue choisie (Le planétaire / The Orrery)
+    document.title = `${tr.value.appName} — ${tr.value.appSubtitle}`
   },
 )
 watch(

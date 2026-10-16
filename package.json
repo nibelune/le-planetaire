@@ -1,9 +1,9 @@
 {
-  "name": "solar-trek",
+  "name": "le-planetaire",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Solar Trek — atlas 3D interactif du système solaire (Vue 3 + three.js)",
+  "description": "Le planétaire (The Orrery) — atlas 3D interactif du système solaire (Vue 3 + three.js)",
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",

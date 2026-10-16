@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#05060a" />
-    <title>Solar Trek — Atlas du système solaire</title>
+    <title>Le planétaire — Atlas du système solaire</title>
     <meta name="description" content="Atlas 3D interactif du système solaire : le Soleil, les planètes, plus de 460 satellites, planètes naines, comètes, sondes et satellites artificiels, aux positions réelles." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffd27a'/%3E%3Cellipse cx='32' cy='32' rx='28' ry='11' fill='none' stroke='%23d8b673' stroke-width='2' transform='rotate(-24 32 32)'/%3E%3C/svg%3E" />
     <!--
@@ -41,7 +41,7 @@
         position: relative;
         z-index: 1;
         text-align: center;
-        width: min(560px, calc(100vw - 48px));
+        width: min(640px, calc(100vw - 32px));
       }
       #boot .b-eyebrow,
       #boot .b-meta {
@@ -51,10 +51,13 @@
         text-transform: uppercase;
         color: rgba(241, 235, 223, 0.48);
       }
+      /* titre sur une ligne, centré même s'il venait à déborder (« Le planétaire » : treize lettres espacées) */
       #boot .b-title {
+        display: flex;
+        justify-content: center;
         margin: 14px -0.32em 34px 0;
         font-weight: 300;
-        font-size: clamp(28px, 6.2vw, 64px);
+        font-size: clamp(22px, 5.2vw, 46px);
         letter-spacing: 0.32em;
         white-space: nowrap;
         line-height: 1;
@@ -134,16 +137,16 @@
   </head>
   <body>
     <div id="app"></div>
-    <div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Solar Trek">
+    <div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Le planétaire">
       <div class="b-center">
         <div class="b-eyebrow" data-t="sub">Atlas du système solaire</div>
-        <h1 class="b-title" aria-label="Solar Trek">
-          <span style="animation-delay: 0.15s">S</span><span style="animation-delay: 0.21s">O</span><span style="animation-delay: 0.27s">L</span><span style="animation-delay: 0.33s">A</span><span style="animation-delay: 0.39s">R</span><span style="animation-delay: 0.45s">&nbsp;</span><span style="animation-delay: 0.51s">T</span><span style="animation-delay: 0.57s">R</span><span style="animation-delay: 0.63s">E</span><span style="animation-delay: 0.69s">K</span>
+        <h1 class="b-title" data-title aria-label="Le planétaire">
+          <span style="animation-delay: 0.15s">L</span><span style="animation-delay: 0.21s">E</span><span style="animation-delay: 0.27s">&nbsp;</span><span style="animation-delay: 0.33s">P</span><span style="animation-delay: 0.39s">L</span><span style="animation-delay: 0.45s">A</span><span style="animation-delay: 0.51s">N</span><span style="animation-delay: 0.57s">É</span><span style="animation-delay: 0.63s">T</span><span style="animation-delay: 0.69s">A</span><span style="animation-delay: 0.75s">I</span><span style="animation-delay: 0.81s">R</span><span style="animation-delay: 0.87s">E</span>
         </h1>
         <div class="b-bar"><div class="b-fill"></div></div>
         <div class="b-meta"><span data-t="loading">Préparation de l’atlas</span><span class="b-pct">0 %</span></div>
         <p class="b-hint" data-t="hint">Éphémérides calculées pour aujourd’hui</p>
-        <noscript><p>Solar Trek nécessite JavaScript et WebGL. · Solar Trek requires JavaScript and WebGL.</p></noscript>
+        <noscript><p>Le planétaire nécessite JavaScript et WebGL. · The Orrery requires JavaScript and WebGL.</p></noscript>
       </div>
       <svg class="b-orbits" viewBox="0 0 800 800" aria-hidden="true">
         <circle cx="400" cy="400" r="90" /><circle cx="400" cy="400" r="150" /><circle cx="400" cy="400" r="220" /><circle cx="400" cy="400" r="300" /><circle cx="400" cy="400" r="380" />
@@ -153,6 +156,7 @@
       ;(() => {
         const T = {
           fr: {
+            title: 'Le planétaire',
             sub: 'Atlas du système solaire',
             loading: 'Préparation de l’atlas',
             hint: 'Éphémérides calculées pour aujourd’hui',
@@ -160,6 +164,7 @@
             net: 'L’atlas n’a pas pu être téléchargé. Vérifiez votre connexion, puis rechargez la page.',
           },
           en: {
+            title: 'The Orrery',
             sub: 'An atlas of the Solar System',
             loading: 'Preparing the atlas',
             hint: 'Ephemerides computed for today',
@@ -170,13 +175,26 @@
         // même règle que l'application (src/state/app.ts) : choix mémorisé, sinon langue du navigateur
         let lang = 'fr'
         try {
-          const saved = localStorage.getItem('solartrek.lang')
+          const saved = localStorage.getItem('planetaire.lang') ?? localStorage.getItem('solartrek.lang')
           const nav = (navigator.language || '').toLowerCase()
           lang = saved === 'fr' || saved === 'en' ? saved : nav ? (nav.startsWith('fr') ? 'fr' : 'en') : 'fr'
         } catch {}
         document.documentElement.lang = lang
         const root = document.getElementById('boot')
         for (const el of root.querySelectorAll('[data-t]')) el.textContent = T[lang][el.dataset.t]
+        // nom de l'application dans la langue choisie : titre de l'onglet, et titre animé lettre par lettre
+        document.title = `${T[lang].title} — ${T[lang].sub}`
+        const title = root.querySelector('[data-title]')
+        title.setAttribute('aria-label', T[lang].title)
+        root.setAttribute('aria-label', T[lang].title)
+        title.replaceChildren(
+          ...[...T[lang].title.toUpperCase()].map((c, i) => {
+            const span = document.createElement('span')
+            span.style.animationDelay = `${(0.15 + 0.06 * i).toFixed(2)}s`
+            span.textContent = c === ' ' ? '\u00a0' : c
+            return span
+          }),
+        )
         const fill = root.querySelector('.b-fill')
         const pct = root.querySelector('.b-pct')
 

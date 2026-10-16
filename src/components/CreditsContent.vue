@@ -40,7 +40,7 @@ const software = ['Vue 3 (MIT)', 'three.js (MIT)', 'postprocessing (Zlib)', 'ast
       <li v-for="c in textureCredits" :key="c">
         <span>{{ c }}</span>
       </li>
-      <li><span>{{ app.lang === 'fr' ? 'Surfaces procédurales (petits corps sans cartographie) — Solar Trek' : 'Procedural surfaces (unmapped small bodies) — Solar Trek' }}</span></li>
+      <li><span>{{ app.lang === 'fr' ? 'Surfaces procédurales (petits corps sans cartographie) — Le planétaire' : 'Procedural surfaces (unmapped small bodies) — The Orrery' }}</span></li>
     </ul>
     <h3 class="eyebrow">{{ tr.creditsCode }}</h3>
     <p class="soft">{{ software.join(' · ') }}</p>

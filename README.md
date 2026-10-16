@@ -1,4 +1,6 @@
-# Solar Trek — Atlas du système solaire
+# Le planétaire — Atlas du système solaire
+
+*En anglais : The Orrery — An atlas of the Solar System.*
 
 Atlas 3D interactif du système solaire (Vue 3 + three.js) : le Soleil, les huit planètes, **463 satellites** (les 459 recensés par le JPL, plus les 4 des planètes naines Éris, Hauméa et Makémaké), les planètes naines, des astéroïdes et objets transneptuniens notables, neuf comètes célèbres, onze sondes spatiales, le télescope James Webb autour du point L2 et **les satellites artificiels** (douze satellites remarquables, plus les quelque 16 700 satellites actifs) — aux **positions réelles**, pour toute date entre 1800 et 2200.
 

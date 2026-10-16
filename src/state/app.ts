@@ -3,9 +3,13 @@ import type { Lang } from '../data/types'
 import type { Engine, NoticeKind, Quality } from '../engine/Engine'
 import type { Layers } from '../engine/layers'
 
+/** Clé de la langue mémorisée ; celle d'avant le changement de nom de l'application reste lue. */
+const LANG_KEY = 'planetaire.lang'
+const LEGACY_LANG_KEY = 'solartrek.lang'
+
 function initialLang(): Lang {
   try {
-    const saved = localStorage.getItem('solartrek.lang')
+    const saved = localStorage.getItem(LANG_KEY) ?? localStorage.getItem(LEGACY_LANG_KEY)
     if (saved === 'fr' || saved === 'en') return saved
   } catch {
     /* stockage indisponible */
@@ -73,7 +77,7 @@ export function setLang(l: Lang): void {
   app.lang = l
   document.documentElement.lang = l
   try {
-    localStorage.setItem('solartrek.lang', l)
+    localStorage.setItem(LANG_KEY, l)
   } catch {
     /* ignoré */
   }

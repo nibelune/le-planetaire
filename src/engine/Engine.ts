@@ -414,7 +414,7 @@ export class Engine {
 
   private notice(kind: NoticeKind, err?: unknown): void {
     if (this.disposed) return
-    if (err) console.warn(`Solar Trek : chargement « ${kind} » impossible`, err)
+    if (err) console.warn(`Le planétaire : chargement « ${kind} » impossible`, err)
     this.events.onNotice?.(kind)
   }
 

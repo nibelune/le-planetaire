@@ -18,7 +18,7 @@ function bootLoader(): Plugin {
     },
   ]
   return {
-    name: 'solar-trek-boot-loader',
+    name: 'planetaire-boot-loader',
     configResolved(config) {
       base = config.base
     },

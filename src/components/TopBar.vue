@@ -14,7 +14,7 @@ function overview() {
   <header class="topbar">
     <div class="brand" data-ui-block>
       <div class="titles">
-        <div class="display name">Solar Trek</div>
+        <div class="display name">{{ tr.appName }}</div>
         <div class="eyebrow sub">{{ tr.appSubtitle }}</div>
       </div>
     </div>
