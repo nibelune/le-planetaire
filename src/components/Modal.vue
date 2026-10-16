@@ -3,11 +3,13 @@ import { nextTick, ref, watch } from 'vue'
 import { tr } from '../i18n'
 import Icon from './Icon.vue'
 
-const props = defineProps<{ open: boolean; title: string }>()
+/** `noClose` : pas de croix (la fenêtre a son propre bouton pour se fermer) ; le titre est alors centré. */
+const props = defineProps<{ open: boolean; title: string; noClose?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 // accessibilité : le focus entre dans la fenêtre à l'ouverture et revient où il était à la fermeture
 const closeBtn = ref<HTMLButtonElement>()
+const dialog = ref<HTMLDivElement>()
 let previous: HTMLElement | null = null
 watch(
   () => props.open,
@@ -15,7 +17,8 @@ watch(
     if (open) {
       previous = document.activeElement as HTMLElement | null
       await nextTick()
-      closeBtn.value?.focus()
+      // sans croix, la fenêtre elle-même prend la main (Échap la ferme toujours)
+      ;(closeBtn.value ?? dialog.value)?.focus()
     } else {
       previous?.focus?.()
       previous = null
@@ -26,11 +29,13 @@ watch(
 
 <template>
   <Transition name="modal">
-    <div v-if="open" class="backdrop" @pointerdown.self="emit('close')" @keydown.esc="emit('close')">
-      <div class="dialog glass" role="dialog" aria-modal="true" :aria-label="title">
-        <header>
+    <!-- Échap ferme la fenêtre, et seulement elle : sans .stop, les raccourcis de l'atlas ramèneraient en plus
+         à la vue d'ensemble -->
+    <div v-if="open" class="backdrop" @pointerdown.self="emit('close')" @keydown.esc.stop="emit('close')">
+      <div ref="dialog" class="dialog glass" role="dialog" aria-modal="true" :aria-label="title" tabindex="-1">
+        <header :class="{ centered: noClose }">
           <h2 class="display">{{ title }}</h2>
-          <button ref="closeBtn" class="x" :aria-label="tr.close" @click="emit('close')"><Icon name="close" :size="18" /></button>
+          <button v-if="!noClose" ref="closeBtn" class="x" :aria-label="tr.close" @click="emit('close')"><Icon name="close" :size="18" /></button>
         </header>
         <div class="content scroll"><slot /></div>
       </div>
@@ -62,6 +67,13 @@ header {
   justify-content: space-between;
   padding: 18px 22px;
   border-bottom: 1px solid var(--hairline);
+}
+header.centered {
+  justify-content: center;
+  text-align: center;
+}
+.dialog:focus {
+  outline: none;
 }
 h2 {
   margin: 0;

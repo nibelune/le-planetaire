@@ -208,6 +208,19 @@ const fr = {
   language: 'Langue',
   help: 'Aide',
   credits: 'Crédits',
+  welcome: {
+    title: (name: string) => `Bienvenue dans ${name}`,
+    lead: 'Le système solaire en 3D, tel qu’il est aujourd’hui : le Soleil, les planètes et plus de 460 lunes, les comètes, les sondes et les satellites, chacun à sa position réelle.',
+    rows: (touch: boolean): [string, string][] => [
+      [touch ? 'Glisser · pincer' : 'Glisser · molette', 'Tourner autour d’un astre, zoomer'],
+      [touch ? 'Toucher' : 'Clic', 'S’approcher d’un astre et ouvrir sa fiche ; dans le vide, revenir à la vue d’ensemble'],
+      ['Temps', 'Avancer, reculer, accélérer le temps ou choisir une date, en bas de l’écran'],
+      ['Recherche', 'Trouver n’importe quel corps par son nom'],
+    ],
+    foot: 'Le bouton ? détaille toutes les commandes.',
+    hide: 'Ne plus afficher',
+    go: 'Explorer',
+  },
   helpTitle: 'Naviguer dans l’atlas',
   helpRows: [
     ['Glisser', 'Tourner autour du corps céleste'],
@@ -446,6 +459,19 @@ const en: Dict = {
   language: 'Language',
   help: 'Help',
   credits: 'Credits',
+  welcome: {
+    title: (name: string) => `Welcome to ${name}`,
+    lead: 'The Solar System in 3D, as it is today: the Sun, the planets and more than 460 moons, comets, spacecraft and satellites, each at its real position.',
+    rows: (touch: boolean): [string, string][] => [
+      [touch ? 'Drag · pinch' : 'Drag · wheel', 'Orbit around a body, zoom'],
+      [touch ? 'Tap' : 'Click', 'Fly to a body and open its card; on empty space, back to the overview'],
+      ['Time', 'Play, rewind, speed up time or pick a date, at the bottom of the screen'],
+      ['Search', 'Find any body by name'],
+    ],
+    foot: 'The ? button lists every control.',
+    hide: 'Don’t show again',
+    go: 'Explore',
+  },
   helpTitle: 'Finding your way',
   helpRows: [
     ['Drag', 'Orbit around the body'],

@@ -8,6 +8,7 @@ import ScaleLegend from './components/ScaleLegend.vue'
 import ScaleToast from './components/ScaleToast.vue'
 import TimeBar from './components/TimeBar.vue'
 import TopBar from './components/TopBar.vue'
+import Welcome, { welcomeHidden } from './components/Welcome.vue'
 import { Engine } from './engine/Engine'
 import { tr } from './i18n'
 import { app, engineRef } from './state/app'
@@ -100,6 +101,8 @@ function enter() {
   setTimeout(() => {
     engineRef.value?.intro()
     setTimeout(() => (app.introDone = true), 500)
+    // message d'accueil (sauf « Ne plus afficher ») quand le travelling (7,5 s) a presque rejoint la vue d'ensemble
+    if (!welcomeHidden()) setTimeout(() => (app.ui.welcomeOpen = true), 6000)
   }, wait)
 }
 
@@ -279,6 +282,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
   <Modal :open="app.ui.creditsOpen" :title="tr.creditsTitle" @close="app.ui.creditsOpen = false">
     <CreditsContent />
   </Modal>
+  <Welcome />
 
 </template>
 
