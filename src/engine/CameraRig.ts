@@ -37,7 +37,17 @@ interface Flight {
   /** distance d'arrivée calculée (et non imposée) : recalculée si les panneaux changent pendant le vol */
   auto: boolean
   scale: ScaleModel
+  /** arrivée imminente déjà annoncée (onArriving) */
+  arriving: boolean
 }
+
+/**
+ * Arrivée annoncée avant la fin du vol : au plus ARRIVING_S secondes et ARRIVING_FRACTION de sa durée avant. Avec
+ * l'accélération expo, la caméra a alors parcouru plus de 97 % du trajet ; la fiche qui glisse en vue (0,55 s) finit
+ * avec le vol.
+ */
+const ARRIVING_S = 0.7
+const ARRIVING_FRACTION = 0.3
 
 const _a = new Vector3()
 const _b = new Vector3()
@@ -67,10 +77,12 @@ export class CameraRig {
   /** début d'un vol : nouveau corps suivi */
   onFocusChange?: (node: BodyNode) => void
   /**
-   * arrivée d'un vol, quel qu'il soit (vers un corps, vue d'ensemble, travelling d'ouverture) ; un vol remplacé par un
-   * autre n'arrive pas. Les commandes de la caméra sont coupées pendant un vol : l'utilisateur ne peut l'interrompre.
+   * arrivée imminente d'un vol, quel qu'il soit (vers un corps, vue d'ensemble, travelling d'ouverture), annoncée une
+   * fois : un peu avant la fin (ARRIVING_S, ARRIVING_FRACTION), quand la caméra ralentie n'avance presque plus, et au
+   * plus tard à l'arrivée. Un vol remplacé par un autre n'arrive pas ; les commandes de la caméra sont coupées pendant
+   * un vol, l'utilisateur ne peut l'interrompre.
    */
-  onFlightEnd?: () => void
+  onArriving?: () => void
   /** décalage de projection (px) pour centrer l'astre dans l'espace libre entre les panneaux */
   private offsetTarget = { x: 0, y: 0 }
   /** marges occupées par les panneaux (px) : liste à gauche, fiche à droite, et sur mobile fiche en bas, barre en haut */
@@ -246,6 +258,7 @@ export class CameraRig {
       mid: 0.7 * travel > Math.max(d0, d1) ? 0.7 * travel : 0,
       auto: opts.distance === undefined,
       scale,
+      arriving: false,
     }
     this.controls.enabled = false
     this.focus = target
@@ -256,11 +269,12 @@ export class CameraRig {
   }
 
   private finishFlight(how: 'arrived' | 'replaced'): void {
-    if (!this.flight) return
+    const f = this.flight
+    if (!f) return
     this.flight = null
     this.controls.enabled = true
     this.controls.target.set(0, 0, 0)
-    if (how === 'arrived') this.onFlightEnd?.()
+    if (how === 'arrived' && !f.arriving) this.onArriving?.()
   }
 
   /** Conserve le cadrage lors d'un changement d'échelle (atlas ↔ réel). */
@@ -298,6 +312,11 @@ export class CameraRig {
     const f = this.flight
     if (f) {
       f.t = Math.min(1, f.t + dt / f.duration)
+      // fin de vol ralentie (expo) : la caméra n'avance presque plus, l'arrivée peut s'annoncer (fiche du corps)
+      if (!f.arriving && (1 - f.t) * f.duration <= Math.min(ARRIVING_S, ARRIVING_FRACTION * f.duration)) {
+        f.arriving = true
+        this.onArriving?.()
+      }
       const s = expoInOut(f.t)
       // origine : interpolation entre deux corps en mouvement, posée un peu avant la fin du zoom. Le trajet peut
       // valoir des milliers de fois la distance finale de la caméra : la moindre vitesse résiduelle à l'arrivée

@@ -78,14 +78,15 @@ function createEngine(): Engine {
       },
       onFocus: (id) => (app.focusId = id),
       // chaque sélection d'un corps (clic, recherche, touches) ouvre sa fiche, même s'il était déjà sélectionné ; s'il
-      // faut voler jusqu'à lui, elle n'apparaît qu'à l'arrivée (déjà affichée pour ce corps, elle reste)
+      // faut voler jusqu'à lui, elle n'apparaît qu'en fin de vol (déjà affichée pour ce corps, elle reste)
       onSelect: (id, flying) => {
         const shown = id !== null && id === app.selectedId && app.ui.infoOpen && !app.ui.infoPending
         app.selectedId = id
         if (id) app.ui.infoOpen = true
         app.ui.infoPending = !!id && flying && !shown
       },
-      onArrive: () => (app.ui.infoPending = false),
+      // la fiche paraît un peu avant la fin du vol, quand la caméra ralentie n'avance presque plus
+      onArriving: () => (app.ui.infoPending = false),
       onHover: (id) => (app.hoveredId = id),
       onNotice: (kind) => {
         // un seul avis par type à la fois (plusieurs cartes manquantes : un message)

@@ -37,8 +37,8 @@ export interface EngineEvents {
   onFocus?: (id: string) => void
   /** sélection d'un corps ; `flying` : un vol vers lui commence (sa fiche attend l'arrivée) */
   onSelect?: (id: string | null, flying: boolean) => void
-  /** arrivée d'un vol, quel qu'il soit (un vol remplacé par un autre n'arrive pas) */
-  onArrive?: () => void
+  /** arrivée imminente d'un vol, quel qu'il soit, un peu avant sa fin (un vol remplacé par un autre n'arrive pas) */
+  onArriving?: () => void
   onHover?: (id: string | null) => void
   /** nuage des satellites chargé : flottes et nombre total */
   onSwarm?: (fleets: { id: string; count: number }[], total: number) => void
@@ -161,7 +161,7 @@ export class Engine {
       this.universe.focusId = n.id
       this.events.onFocus?.(n.id)
     }
-    this.rig.onFlightEnd = () => this.events.onArrive?.()
+    this.rig.onArriving = () => this.events.onArriving?.()
     this.labels = new LabelLayer(this.labelHost)
     this.setupComposer()
     this.setupInput()
