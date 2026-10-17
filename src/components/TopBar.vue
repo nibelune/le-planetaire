@@ -69,15 +69,15 @@ watch(
 </template>
 
 <style scoped>
-/* titre à gauche, recherche au centre de l'écran (les outils sont dans la barre du temps) */
+/* titre à gauche, recherche à droite (les outils sont dans la barre du temps) */
 .topbar {
   position: absolute;
   top: calc(var(--gutter) + env(safe-area-inset-top, 0px));
   left: var(--gutter);
   right: var(--gutter);
   display: grid;
-  grid-template-columns: 1fr minmax(180px, 440px) 1fr;
-  grid-template-areas: 'brand find .';
+  grid-template-columns: 1fr minmax(180px, 440px);
+  grid-template-areas: 'brand find';
   align-items: center;
   column-gap: 16px;
   pointer-events: none;
