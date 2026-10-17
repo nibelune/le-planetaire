@@ -10,7 +10,7 @@ import { num } from '../ui/format'
  * Fiche de la Terre : ce qui tourne autour d'elle — satellites remarquables, nuage des satellites actifs et ses
  * flottes (afficher, masquer, isoler).
  */
-const layers: (keyof Layers)[] = ['satellites', 'satcloud']
+const layers = ['satellites', 'satcloud'] as const satisfies readonly (keyof Layers)[]
 
 /** nombre de satellites du nuage (chargé en tâche de fond), pour l'explication du calque */
 const swarmCount = computed(() => (app.swarmCount ? num(app.lang, app.swarmCount) : '≈ 16 700'))
@@ -48,11 +48,11 @@ function hideAll() {
 </script>
 
 <template>
-  <section class="orbits" :aria-label="tr.layers.earthTitle">
-    <div class="eyebrow head">{{ tr.layers.earthTitle }}</div>
+  <section class="card-section" :aria-label="tr.layers.earthTitle">
+    <div class="eyebrow card-section-head">{{ tr.layers.earthTitle }}</div>
     <template v-for="k in layers" :key="k">
       <label class="switch">
-        <span class="txt">
+        <span class="switch-txt">
           <span>{{ tr.layers[k] }}</span>
           <small v-if="k === 'satellites'">{{ tr.layerHints.satellites }}</small>
           <small v-else>{{ tr.layerHints.satcloud(swarmCount) }}</small>
@@ -94,26 +94,7 @@ function hideAll() {
 </template>
 
 <style scoped>
-.orbits {
-  margin-top: 22px;
-}
-.head {
-  margin-bottom: 6px;
-}
-.switch {
-  border-bottom: 1px solid var(--hairline);
-  padding: 9px 0;
-}
-.txt {
-  display: grid;
-  gap: 2px;
-  padding-right: 12px;
-}
-.txt small {
-  font-size: 11px;
-  line-height: 1.4;
-  color: var(--text-3);
-}
+/* titre, interrupteurs et explications : styles communs .card-section (styles/base.css) */
 /* flottes du nuage de satellites */
 .fleets {
   margin: 10px 0 4px;

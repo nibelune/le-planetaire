@@ -232,9 +232,10 @@ function onKey(ev: KeyboardEvent) {
     // corps de la fiche ouverte, sinon corps centré par un simple clic
     e.focus(app.selectedId ?? app.focusId)
   } else if (k === 'Escape') {
+    // une fiche qui attend la fin du vol n'est pas encore visible : Échap ramène directement à la vue d'ensemble
     if (app.ui.settingsOpen || app.ui.layersOpen) {
       app.ui.settingsOpen = app.ui.layersOpen = false
-    } else if (app.selectedId && app.ui.infoOpen) app.ui.infoOpen = false
+    } else if (app.selectedId && app.ui.infoOpen && !app.ui.infoPending) app.ui.infoOpen = false
     else e.overview()
   } else if (k === '/') {
     app.ui.searchFocus++
@@ -245,7 +246,9 @@ function onKey(ev: KeyboardEvent) {
   else if (k === 'c' || k === 'C') app.layers.constellations = !app.layers.constellations
   else if (k === 'p' || k === 'P') app.ui.stats = !app.ui.stats
   else if (k === 'i' || k === 'I') {
-    if (app.selectedId) app.ui.infoOpen = !app.ui.infoOpen
+    // fiche en attente de la fin du vol : « I » l'affiche sans attendre
+    if (app.selectedId && app.ui.infoPending) app.ui.infoPending = false
+    else if (app.selectedId) app.ui.infoOpen = !app.ui.infoOpen
   }
   else if (k === 'm' || k === 'M') app.layers.moons = !app.layers.moons
   else if (k === 'b' || k === 'B') app.layers.belts = !app.layers.belts

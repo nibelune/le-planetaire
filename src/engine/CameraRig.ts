@@ -37,8 +37,6 @@ interface Flight {
   /** distance d'arrivée calculée (et non imposée) : recalculée si les panneaux changent pendant le vol */
   auto: boolean
   scale: ScaleModel
-  /** fin du vol : arrivée, ou interruption par l'utilisateur (pas lorsqu'un autre vol le remplace) */
-  onEnd?: () => void
 }
 
 const _a = new Vector3()
@@ -66,8 +64,13 @@ export class CameraRig {
   focus: BodyNode
   private flight: Flight | null = null
   private lastRef = 0
-  /** callback lorsqu'un vol est interrompu ou terminé */
+  /** début d'un vol : nouveau corps suivi */
   onFocusChange?: (node: BodyNode) => void
+  /**
+   * arrivée d'un vol, quel qu'il soit (vers un corps, vue d'ensemble, travelling d'ouverture) ; un vol remplacé par un
+   * autre n'arrive pas. Les commandes de la caméra sont coupées pendant un vol : l'utilisateur ne peut l'interrompre.
+   */
+  onFlightEnd?: () => void
   /** décalage de projection (px) pour centrer l'astre dans l'espace libre entre les panneaux */
   private offsetTarget = { x: 0, y: 0 }
   /** marges occupées par les panneaux (px) : liste à gauche, fiche à droite, et sur mobile fiche en bas, barre en haut */
@@ -92,9 +95,6 @@ export class CameraRig {
     this.controls.maxDistance = 6e4
     this.focus = initial
     this.camera.position.set(0, 300, 900)
-    this.controls.addEventListener('start', () => {
-      if (this.flight) this.finishFlight('cancelled')
-    })
   }
 
   get flying(): boolean {
@@ -224,7 +224,7 @@ export class CameraRig {
       .normalize()
   }
 
-  flyTo(target: BodyNode, sun: BodyNode, scale: ScaleModel, opts: { distance?: number; duration?: number; onEnd?: () => void } = {}): void {
+  flyTo(target: BodyNode, sun: BodyNode, scale: ScaleModel, opts: { distance?: number; duration?: number } = {}): void {
     const from = this.flight ? this.flight.to : this.focus
     if (this.flight) this.finishFlight('replaced')
     const d0 = this.camera.position.length()
@@ -246,7 +246,6 @@ export class CameraRig {
       mid: 0.7 * travel > Math.max(d0, d1) ? 0.7 * travel : 0,
       auto: opts.distance === undefined,
       scale,
-      onEnd: opts.onEnd,
     }
     this.controls.enabled = false
     this.focus = target
@@ -256,13 +255,12 @@ export class CameraRig {
     this.onFocusChange?.(target)
   }
 
-  private finishFlight(how: 'arrived' | 'cancelled' | 'replaced'): void {
-    const f = this.flight
-    if (!f) return
+  private finishFlight(how: 'arrived' | 'replaced'): void {
+    if (!this.flight) return
     this.flight = null
     this.controls.enabled = true
     this.controls.target.set(0, 0, 0)
-    if (how !== 'replaced') f.onEnd?.()
+    if (how === 'arrived') this.onFlightEnd?.()
   }
 
   /** Conserve le cadrage lors d'un changement d'échelle (atlas ↔ réel). */

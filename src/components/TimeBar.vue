@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { dateFromJd, SPEEDS } from '../astro/time'
 import { tr } from '../i18n'
 import { app, engineRef } from '../state/app'
@@ -9,6 +9,25 @@ import Icon from './Icon.vue'
 import LayerMenu from './LayerMenu.vue'
 
 const pickerOpen = ref(false)
+const root = ref<HTMLElement>()
+
+/**
+ * Taille de la barre, mesurée et publiée en variables CSS (--timebar-h, --timebar-w) : la fiche, l'échelle, l'avis
+ * d'échelle, le sélecteur de date et le menu des calques se placent d'après elle, quelles que soient la police, la
+ * langue ou une date passée sur deux lignes.
+ */
+let sizeObserver: ResizeObserver | undefined
+onMounted(() => {
+  const el = root.value
+  if (!el || typeof ResizeObserver === 'undefined') return
+  const style = document.documentElement.style
+  sizeObserver = new ResizeObserver(() => {
+    style.setProperty('--timebar-h', `${el.offsetHeight}px`)
+    style.setProperty('--timebar-w', `${el.offsetWidth}px`)
+  })
+  sizeObserver.observe(el)
+})
+onBeforeUnmount(() => sizeObserver?.disconnect())
 const date = computed(() => (app.jd ? dateFromJd(app.jd) : new Date()))
 const dateText = computed(() => formatDate(app.lang, date.value, false))
 const timeText = computed(() => {
@@ -72,7 +91,7 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
 </script>
 
 <template>
-  <div class="timebar glass-shell" :class="{ raised: pickerOpen || app.ui.layersOpen }" data-ui-block data-panel="timebar">
+  <div ref="root" class="timebar glass-shell" :class="{ raised: pickerOpen || app.ui.layersOpen }" data-ui-block data-panel="timebar">
     <!-- calques ; langue, Voie lactée, qualité, aide et crédits (une seule fenêtre) -->
     <div class="controls tools">
       <div class="layers-wrap">
@@ -283,6 +302,11 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
     padding: 7px 10px 8px;
     border-radius: 24px;
   }
+  /* le menu des calques se place d'après la barre entière (et non son bouton, sur la seconde ligne) */
+  .tools,
+  .layers-wrap {
+    position: static;
+  }
   .tools {
     grid-area: tools;
   }
@@ -297,12 +321,15 @@ defineExpose({ togglePlay, faster, slower, now, reverse })
   .extra {
     grid-area: extra;
   }
+  /* date, heure et vitesse sur une ligne, ou sur deux si la place manque (écran étroit, date ou vitesse longues) */
   .readout {
     grid-area: readout;
     display: flex;
+    flex-wrap: wrap;
     justify-content: center;
     align-items: baseline;
-    gap: 10px;
+    column-gap: 10px;
+    row-gap: 1px;
     min-width: 0;
     padding: 0 8px;
   }

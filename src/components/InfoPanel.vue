@@ -716,7 +716,8 @@ dd.live::before {
     bottom: var(--bottom-gap);
     left: auto;
     right: var(--gutter);
-    width: var(--info-w);
+    /* jamais jusqu'à la barre du temps, même allongée par une date ou une vitesse longues (largeur mesurée) */
+    width: min(var(--info-w), calc(100vw - 3 * var(--gutter) - var(--timebar-w, 430px) - 8px));
     max-height: none;
   }
   header {
@@ -738,13 +739,14 @@ dd.live::before {
   .reopen {
     top: auto;
     bottom: calc(var(--bottom-gap) + (var(--timebar-h) - 40px) / 2);
-    max-width: min(260px, calc(100vw - 2 * var(--gutter) - 410px));
+    max-width: min(260px, calc(100vw - 2 * var(--gutter) - var(--timebar-w, 430px) - 12px));
   }
 }
 /* … et, sur un écran trop étroit pour la loger à côté de la barre du temps, elle s'arrête au-dessus */
 @media (orientation: landscape) and (max-height: 500px) and (max-width: 779.98px) {
   .info {
     bottom: calc(var(--bottom-gap) + var(--timebar-h) + 8px);
+    width: var(--info-w);
   }
 }
 </style>

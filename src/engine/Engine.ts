@@ -37,7 +37,7 @@ export interface EngineEvents {
   onFocus?: (id: string) => void
   /** sélection d'un corps ; `flying` : un vol vers lui commence (sa fiche attend l'arrivée) */
   onSelect?: (id: string | null, flying: boolean) => void
-  /** fin du vol vers le corps sélectionné : arrivée, ou interruption par l'utilisateur */
+  /** arrivée d'un vol, quel qu'il soit (un vol remplacé par un autre n'arrive pas) */
   onArrive?: () => void
   onHover?: (id: string | null) => void
   /** nuage des satellites chargé : flottes et nombre total */
@@ -161,6 +161,7 @@ export class Engine {
       this.universe.focusId = n.id
       this.events.onFocus?.(n.id)
     }
+    this.rig.onFlightEnd = () => this.events.onArrive?.()
     this.labels = new LabelLayer(this.labelHost)
     this.setupComposer()
     this.setupInput()
@@ -323,7 +324,7 @@ export class Engine {
     if (!n) return
     // hors de la période couverte (sondes) : fiche seule, sans vol
     if (!n.valid) return this.select(id)
-    this.rig.flyTo(n, this.universe.sunNode, this.scale, { ...opts, onEnd: () => this.events.onArrive?.() })
+    this.rig.flyTo(n, this.universe.sunNode, this.scale, opts)
     this.select(id, true)
   }
 

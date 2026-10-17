@@ -7,7 +7,9 @@ import { app } from '../state/app'
 const root = ref<HTMLElement>()
 /** calques généraux ; ceux des satellites artificiels se règlent dans la fiche de la Terre, les engins posés dans
  * celle de Mars, la Voie lactée et la qualité dans les réglages */
-const general: (keyof Layers)[] = ['orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'heliosphere']
+const general = [
+  'orbits', 'trails', 'labels', 'starNames', 'constellations', 'moons', 'minorMoons', 'dwarfs', 'belts', 'kuiper', 'comets', 'spacecraft', 'heliosphere',
+] as const satisfies readonly (keyof Layers)[]
 
 function onDoc(e: PointerEvent) {
   const el = root.value
@@ -42,19 +44,21 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onDoc))
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-/* téléphone : le bouton est sur la seconde ligne de la barre du temps, le menu s'ouvre au-dessus de toute la barre */
+/* téléphone : le menu s'ouvre au-dessus de toute la barre du temps (sur deux lignes), sans dépasser le haut de l'écran */
 @media (max-width: 720px) {
   .menu {
-    left: -10px;
-    bottom: calc(100% + 44px);
-    max-height: calc(100dvh - var(--timebar-h) - 48px);
+    left: 0;
+    bottom: calc(100% + 10px);
+    max-height: calc(
+      100dvh - var(--timebar-h) - 2 * var(--gutter) - 10px - env(safe-area-inset-bottom, 0px) - env(safe-area-inset-top, 0px)
+    );
   }
 }
 @media (orientation: landscape) and (max-height: 500px) {
   .menu {
     left: -8px;
     bottom: calc(100% + 20px);
-    max-height: calc(100dvh - var(--bottom-gap) - var(--timebar-h) - 18px);
+    max-height: calc(100dvh - var(--bottom-gap) - var(--timebar-h) - var(--gutter) - 10px - env(safe-area-inset-top, 0px));
   }
 }
 /* apparition et disparition en fondu (transition « pop » posée par la barre du temps) */

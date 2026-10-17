@@ -131,11 +131,11 @@ watch(
     grid-template-areas: 'find';
   }
 }
-/* téléphone à l'horizontale : la recherche à gauche, de largeur contenue (sinon elle barrerait tout le haut ; la
-   droite est à la fiche) */
+/* téléphone à l'horizontale : la recherche à gauche, de largeur contenue ; la droite, réservée à la fiche (qui monte
+   jusqu'en haut), n'est jamais empiétée, même sur un écran étroit */
 @media (orientation: landscape) and (max-height: 500px) {
   .topbar {
-    grid-template-columns: minmax(0, 360px) 1fr;
+    grid-template-columns: minmax(0, 360px) minmax(var(--info-w), 1fr);
     grid-template-areas: 'find .';
   }
   .brand {

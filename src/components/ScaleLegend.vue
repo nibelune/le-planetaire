@@ -215,20 +215,17 @@ function niceNumber(x: number): number {
 .tl.first {
   transform: translateX(-3px);
 }
-/* juste au-dessus du téléphone, la barre du temps (à droite) n'en laisse pas la place : la règle s'efface */
+/* sous 740 px (téléphone compris), la barre du temps ne laisse pas la place à la règle : elle s'efface, le bouton reste */
 @media (max-width: 739.98px) {
   .readout {
     display: none;
   }
 }
-/* téléphone : la légende s'efface, le bouton reste seul, en petite pastille juste au-dessus de la barre du temps
-   (à gauche, en face de la pastille de la fiche) ; une fiche ouverte le recouvre */
+/* téléphone : le bouton, seul, en petite pastille juste au-dessus de la barre du temps (à gauche, en face de la
+   pastille de la fiche) ; une fiche ouverte le recouvre */
 @media (max-width: 720px) {
   .legend {
     bottom: calc(var(--gutter) + env(safe-area-inset-bottom, 0px) + var(--timebar-h) + 12px);
-  }
-  .readout {
-    display: none;
   }
   .scale-toggle {
     width: 32px;

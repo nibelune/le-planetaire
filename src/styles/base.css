@@ -345,11 +345,11 @@ input {
 /* écran étroit : au-dessus de la barre du temps, qui occupe toute la largeur */
 @media (max-width: 720px) {
   .stats-monitor {
-    bottom: calc(var(--gutter) + 72px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(var(--gutter) + var(--timebar-h) + 8px + env(safe-area-inset-bottom, 0px));
   }
 }
 
-/* interrupteur (menu Calques, fiche de la Terre) : <label class="switch"><span>…</span><input type="checkbox" /><i /></label> ;
+/* interrupteur (menu Calques, fiches de la Terre et de Mars) : <label class="switch"><span>…</span><input type="checkbox" /><i /></label> ;
    la case cachée se place dans l'interrupteur même : rangée ailleurs, son focus ferait défiler le panneau parent */
 .switch {
   position: relative;
@@ -396,4 +396,28 @@ input {
 .switch input:focus-visible + i {
   outline: 1px solid var(--gold);
   outline-offset: 2px;
+}
+
+/* bloc de réglages d'une fiche (« Autour de la Terre », « Sur Mars ») : un titre, puis des interrupteurs séparés par
+   un filet, chacun avec une ligne d'explication — <section class="card-section"><div class="eyebrow card-section-head">…
+   <label class="switch"><span class="switch-txt"><span>…</span><small>…</small></span>… */
+.card-section {
+  margin-top: 22px;
+}
+.card-section-head {
+  margin-bottom: 6px;
+}
+.card-section .switch {
+  border-bottom: 1px solid var(--hairline);
+  padding: 9px 0;
+}
+.switch-txt {
+  display: grid;
+  gap: 2px;
+  padding-right: 12px;
+}
+.switch-txt small {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-3);
 }
