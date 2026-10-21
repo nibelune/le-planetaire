@@ -13,6 +13,7 @@ import type { BootStage } from './engine/bootProgress'
 import { tr } from './i18n'
 import { app, engineRef } from './state/app'
 import { BODY_BY_ID } from './data/catalog'
+import { parseHash, writeHash } from './ui/deepLink'
 import { layersFor } from './ui/layersFor'
 
 /**
@@ -109,10 +110,15 @@ function enter() {
   // le titre du loader (index.html) achève son apparition ≈ 2,1 s après le début de la navigation
   const wait = Math.max(0, 2100 - performance.now())
   setTimeout(() => {
-    engineRef.value?.intro()
+    // lien direct (#mars@1979-03-05) : le travelling s'achève sur le corps, à la date donnée, sans message d'accueil
+    // qui masquerait sa fiche
+    const link = parseHash()
+    linkRead = true
+    engineRef.value?.intro(link.id ?? undefined, link.jd ?? undefined)
+    syncHash(true)
     setTimeout(() => (app.introDone = true), 500)
     // message d'accueil (sauf « Ne plus afficher ») quand le travelling (7,5 s) a presque rejoint la vue d'ensemble
-    if (!welcomeHidden()) setTimeout(() => (app.ui.welcomeOpen = true), 6000)
+    if (!link.id && !welcomeHidden()) setTimeout(() => (app.ui.welcomeOpen = true), 6000)
   }, wait)
 }
 
@@ -136,6 +142,47 @@ watch(
     if (def) for (const k of layersFor(def)) app.layers[k] = true
   },
 )
+/**
+ * L'adresse suit le corps sélectionné et la date affichée : on peut la copier pour partager ce que l'on regarde.
+ * Quand le temps défile, elle est réécrite au plus une fois par seconde (les navigateurs limitent ces réécritures),
+ * et jamais avant que le lien d'arrivée ait été lu.
+ */
+const HASH_MS = 1000
+let linkRead = false
+let hashAt = -Infinity
+let hashTimer: ReturnType<typeof setTimeout> | undefined
+function syncHash(now = false) {
+  if (!linkRead) return
+  clearTimeout(hashTimer)
+  const wait = now ? 0 : hashAt + HASH_MS - performance.now()
+  if (wait > 0) {
+    hashTimer = setTimeout(syncHash, wait)
+    return
+  }
+  hashAt = performance.now()
+  writeHash(app.selectedId, app.jd)
+}
+watch(
+  () => app.selectedId,
+  () => syncHash(true),
+)
+watch(
+  () => app.jd,
+  () => syncHash(),
+)
+onBeforeUnmount(() => clearTimeout(hashTimer))
+// adresse modifiée à la main (#io, #io@2000-01-01) : nouvelle date, vol vers le corps ; ce qui manque ou reste
+// inconnu ne change pas, et l'adresse reprend l'état affiché
+function onHashChange() {
+  const e = engineRef.value
+  if (!e || !app.introDone) return
+  const { id, jd } = parseHash()
+  if (jd !== null) e.jumpTo(jd)
+  if (id && id !== app.selectedId) e.focus(id)
+  syncHash(true)
+}
+onMounted(() => window.addEventListener('hashchange', onHashChange))
+onBeforeUnmount(() => window.removeEventListener('hashchange', onHashChange))
 watch(
   () => ({ ...app.fleets }),
   (f) => engineRef.value?.setFleets(f),
@@ -149,9 +196,17 @@ watch(
   () => app.lang,
   (l) => {
     if (engineRef.value) engineRef.value.lang = l
-    // nom de l'application dans la langue choisie (Le planétaire / The Orrery)
-    document.title = `${tr.value.appName} — ${tr.value.appSubtitle}`
   },
+)
+// titre de la page (onglets, favoris, historique) : le corps sélectionné, sinon l'application, dans la langue choisie
+// (Le planétaire / The Orrery)
+watch(
+  () => [app.lang, app.selectedId] as const,
+  ([l, id]) => {
+    const name = id ? BODY_BY_ID.get(id)?.name[l] : undefined
+    document.title = name ? `${name} — ${tr.value.appName}` : `${tr.value.appName} — ${tr.value.appSubtitle}`
+  },
+  { immediate: true },
 )
 watch(
   () => app.quality,

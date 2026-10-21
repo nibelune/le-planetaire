@@ -315,6 +315,8 @@ export class Engine {
   // ------------------------------------------------------------------------------ API
   select(id: string | null, flying = false): void {
     if (!this.universe) return
+    // une autre destination remplace le vol attendu par un lien direct
+    this.pendingFocus = null
     this.universe.selectedId = id
     this.events.onSelect?.(id, flying)
   }
@@ -328,13 +330,19 @@ export class Engine {
     this.select(id, true)
   }
 
-  /** Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour). */
-  travelTo(id: string, jd: number): void {
+  /** Nouvelle date, positions recalculées aussitôt (validité des sondes, départ d'un vol). */
+  jumpTo(jd: number): void {
     if (!this.universe) return
     this.clock.jd = Math.min(this.clock.maxJd, Math.max(this.clock.minJd, jd))
     this.universe.computeEphemerides(this.clock.jd)
     this.universe.computeDisplay(this.scale)
     this.events.onTick?.(this.clock.jd)
+  }
+
+  /** Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour). */
+  travelTo(id: string, jd: number): void {
+    if (!this.universe) return
+    this.jumpTo(jd)
     this.focus(id)
   }
 
@@ -344,11 +352,20 @@ export class Engine {
     this.rig.flyTo(this.universe.sunNode, this.universe.sunNode, this.scale, { distance: this.rig.overviewDistance(this.scale) })
   }
 
-  /** Travelling d'ouverture : depuis la photosphère jusqu'à la vue d'ensemble. */
-  intro(): void {
+  /**
+   * Travelling d'ouverture : depuis la photosphère jusqu'à la vue d'ensemble, ou jusqu'au corps d'un lien direct, à
+   * sa date. Une sonde attend ses trajectoires, chargées après le démarrage : sélectionnée aussitôt, elle a sa fiche
+   * dès la fin du travelling, et le vol vers elle part à leur arrivée.
+   */
+  intro(target?: string, jd?: number): void {
     const sun = this.universe.sunNode
+    if (jd !== undefined) this.jumpTo(jd)
     this.rig.camera.position.set(-0.55, 0.12, 1).normalize().multiplyScalar(sun.baseRadius * 3.2)
     this.rig.flyTo(sun, sun, this.scale, { duration: 7.5, distance: this.rig.overviewDistance(this.scale) })
+    if (target && this.universe.node(target)?.kind === 'spacecraft' && !this.universe.tracks) {
+      this.select(target, true)
+      this.pendingFocus = target
+    } else if (target) this.focus(target)
     // panorama 8k chargé après l'ouverture (ne ralentit pas le chargement initial)
     if (this.quality === 'high') this.store.requestHi('milkyway')
   }
@@ -390,10 +407,20 @@ export class Engine {
     this.starfield.loadStars(this.base, this.renderer.getPixelRatio(), (url) => this.boot.fetch(url, 2.6e5, 'stars')).catch((e) => this.notice('stars', e))
   }
 
+  /** sonde d'un lien direct dont le vol attend les trajectoires */
+  private pendingFocus: string | null = null
   private loadTracks(): void {
     SpacecraftTracks.load(this.base)
       .then((t) => {
-        if (!this.disposed) this.universe.tracks = t
+        if (this.disposed) return
+        this.universe.tracks = t
+        const id = this.pendingFocus
+        if (!id) return
+        this.pendingFocus = null
+        // positions à jour avant le départ (hors de sa période, la sonde n'a que sa fiche)
+        this.universe.computeEphemerides(this.clock.jd)
+        this.universe.computeDisplay(this.scale)
+        this.focus(id)
       })
       .catch((e) => this.notice('tracks', e))
   }

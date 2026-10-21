@@ -50,6 +50,7 @@ Autres commandes : `npm run build` (vérification de types + build de production
 - **Interface** bilingue FR/EN :
   - textes des fiches dans `src/data/descriptions.ts`, en Markdown restreint : paragraphes (ligne vide), listes à puces, **gras**, *italique*, liens ;
   - à chaque visite, un bref message d'accueil explique l'atlas et ses gestes, à la fin du travelling d'ouverture (case « Ne plus afficher ») ;
+  - liens directs : l'adresse suit le corps sélectionné et, dès qu'elle s'écarte du présent de plus d'un jour, la date affichée, en temps universel (`#mars`, `#voyager1@1979-03-05`, `#moon@1969-07-21T02:56`, `#@2100-01-01` pour la vue d'ensemble). Une adresse ainsi copiée y mène droit : le travelling d'ouverture s'achève sur le corps, à cette date, fiche ouverte, sans message d'accueil. Les noms français ou anglais sont acceptés aussi, sans accents ni majuscules (`#lune`, `#comete-de-halley`). Modifier le fragment dans la barre d'adresse règle la date et fait voler vers le corps. Le titre de la page porte le nom du corps sélectionné ;
   - recherche en haut de l'écran, avec suggestions dès la première lettre (accents et majuscules indifférents) ;
   - fiches détaillées avec données en direct (distances, temps-lumière, vitesses) ;
   - barre temporelle (−10 ans/s à +10 ans/s), précédée des boutons des calques et des réglages ;
