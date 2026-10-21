@@ -5,6 +5,7 @@
 //   public/textures/manifest.json   ce qui est disponible + crédits (lu par l'application)
 //   public/data/stars.json          Yale Bright Star Catalog compacté
 //   public/data/constellations.json figures des principales constellations (scripts/constellations.mjs)
+//   public/data/faint-stars.bin     étoiles faibles du catalogue Hipparcos (scripts/faint-stars.mjs)
 // Idempotent : un fichier présent n'est pas re-téléchargé (sauf --refresh).
 // Toute source en échec est ignorée : le corps sera rendu en procédural.
 import fs from 'node:fs'
@@ -12,6 +13,7 @@ import path from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { writeConstellations } from './constellations.mjs'
+import { writeFaintStars } from './faint-stars.mjs'
 import { makeThumbs } from './make-thumbs.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -223,5 +225,11 @@ try {
   writeConstellations(ROOT, stars)
 } catch (e) {
   console.warn(`✗ étoiles : ${e.message}`)
+}
+// étoiles faibles (Hipparcos), sans les doublons du catalogue précédent
+try {
+  await writeFaintStars(ROOT, REFRESH)
+} catch (e) {
+  console.warn(`✗ étoiles faibles : ${e.message}`)
 }
 console.log('Terminé.')

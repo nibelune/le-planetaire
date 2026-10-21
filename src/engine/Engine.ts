@@ -47,7 +47,7 @@ export interface EngineEvents {
 }
 
 /** Échecs de chargement signalés à l'interface. */
-export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'textures' | 'manifest' | 'rovers' | 'constellations'
+export type NoticeKind = 'tracks' | 'satellites' | 'stars' | 'faintStars' | 'textures' | 'manifest' | 'rovers' | 'constellations'
 
 export type Quality = 'high' | 'medium'
 
@@ -382,6 +382,7 @@ export class Engine {
     this.loadSwarm()
     this.loadRovers()
     this.loadConstellations()
+    this.loadFaintStars()
   }
 
   private loadConstellations(): void {
@@ -401,6 +402,11 @@ export class Engine {
         this.roversLoaded = true
       })
       .catch((e) => this.notice('rovers', e))
+  }
+
+  /** Étoiles faibles (Hipparcos) : enrichissent le ciel, rien n'en dépend. */
+  private loadFaintStars(): void {
+    this.starfield.loadFaintStars(this.base, this.renderer.getPixelRatio()).catch((e) => this.notice('faintStars', e))
   }
 
   private loadStars(): void {
@@ -444,6 +450,7 @@ export class Engine {
     else if (kind === 'rovers') this.loadRovers()
     else if (kind === 'constellations') this.loadConstellations()
     else if (kind === 'stars') this.loadStars()
+    else if (kind === 'faintStars') this.loadFaintStars()
   }
 
   private notice(kind: NoticeKind, err?: unknown): void {
@@ -613,7 +620,7 @@ export class Engine {
     _sunOffset.copy(u.sunNode.display).sub(origin)
     this.belts.update(jd - J2000, this.scale.params.A, this.scale.params.p, _sunOffset, pr, w.belts, w.kuiper)
     this.heliosphere.update(_sunOffset, this.rig.camera.position, this.scale.params.A, this.scale.params.p, this.scale.version, w.heliosphere, { selected: u.selectedId, hovered: u.hoveredId }, dt)
-    this.starfield.update((this.rig.camera.fov * Math.PI) / 180, pr)
+    this.starfield.update((this.rig.camera.fov * Math.PI) / 180, pr, dt)
     this.constellations.update(this.rig.camera.position, w.constellations, pr)
 
     if (this.pointer.inside && !this.rig.flying) this.setHover(this.pickId(this.pointer.x, this.pointer.y))

@@ -37,6 +37,11 @@ const STAR_BOOST = 1.8
 /** Ancienne carte Solar System Scope (très sombre, retournée) si le manifeste ne précise rien. */
 const DEFAULT_SKY: SkyMeta = { frame: 'galactic', southUp: true, gain: 2.5, warm: 1 }
 
+/** Étoiles faibles (Hipparcos, jusqu'à la magnitude 9) : fichier binaire écrit par scripts/faint-stars.mjs. */
+const FAINT_STARS = 'data/faint-stars.bin'
+/** durée de l'apparition en fondu des étoiles faibles, chargées après le démarrage (s) */
+const FAINT_FADE_S = 2
+
 export interface StarName {
   index: number
   name: string
@@ -44,11 +49,45 @@ export interface StarName {
   mag: number
 }
 
-/** Fond de ciel : panorama de la Voie lactée + étoiles du Yale Bright Star Catalog. */
+interface StarArrays {
+  /** directions (axes de la scène) */
+  pos: Float32Array
+  /** magnitudes V */
+  mag: Float32Array
+  /** températures de couleur (K) */
+  temp: Float32Array
+}
+
+/**
+ * Décode le fichier des étoiles faibles : n étoiles rangées par champ, 6 octets par étoile (Uint16 ascension droite,
+ * Int16 déclinaison, Uint8 magnitude × 20, Uint8 température / 100 K).
+ */
+export function decodeFaintStars(buf: ArrayBuffer): StarArrays {
+  const n = Math.floor(buf.byteLength / 6)
+  const ra = new Uint16Array(buf, 0, n)
+  const dec = new Int16Array(buf, 2 * n, n)
+  const bytes = new Uint8Array(buf, 4 * n, 2 * n)
+  const out: StarArrays = { pos: new Float32Array(n * 3), mag: new Float32Array(n), temp: new Float32Array(n) }
+  const v = new Vector3()
+  for (let i = 0; i < n; i++) {
+    raDecToEqj((ra[i] / 65536) * 2 * Math.PI, (dec[i] / 32767) * (Math.PI / 2), v)
+    eqjToScene(v.x, v.y, v.z, v)
+    out.pos.set([v.x, v.y, v.z], i * 3)
+    out.mag[i] = bytes[i] / 20
+    out.temp[i] = bytes[n + i] * 100
+  }
+  return out
+}
+
+/**
+ * Fond de ciel : panorama de la Voie lactée, étoiles du Yale Bright Star Catalog (toutes celles visibles à l'œil nu,
+ * dès le démarrage) et étoiles faibles du catalogue Hipparcos (chargées ensuite, en fondu).
+ */
 export class Starfield {
   readonly group = new Group()
   milkyway?: Mesh<SphereGeometry, ShaderMaterial>
   stars?: Points<BufferGeometry, ShaderMaterial>
+  faint?: Points<BufferGeometry, ShaderMaterial>
   names: StarName[] = []
   private sky: SkyMeta
 
@@ -104,6 +143,24 @@ export class Starfield {
       mag[i] = m
       temp[i] = k
     })
+    this.stars = this.points({ pos, mag, temp }, pixelRatio, 1)
+    this.names = json.names.map(([index, name]) => ({
+      index,
+      name,
+      dir: new Vector3(pos[index * 3], pos[index * 3 + 1], pos[index * 3 + 2]),
+      mag: mag[index],
+    }))
+  }
+
+  /** Étoiles faibles, après le démarrage : elles apparaissent en fondu. */
+  async loadFaintStars(base: string, pixelRatio: number): Promise<void> {
+    if (this.faint) return
+    const buf = await (await fetchOk(base + FAINT_STARS)).arrayBuffer()
+    if (this.faint) return
+    this.faint = this.points(decodeFaintStars(buf), pixelRatio, 0)
+  }
+
+  private points({ pos, mag, temp }: StarArrays, pixelRatio: number, brightness: number): Points<BufferGeometry, ShaderMaterial> {
     const geo = new BufferGeometry()
     geo.setAttribute('position', new Float32BufferAttribute(pos, 3))
     geo.setAttribute('aMag', new Float32BufferAttribute(mag, 1))
@@ -111,21 +168,16 @@ export class Starfield {
     const mat = new ShaderMaterial({
       vertexShader: STARS_VERT,
       fragmentShader: STARS_FRAG,
-      uniforms: { uPixelRatio: { value: pixelRatio }, uBrightness: { value: 1.0 }, uFov: { value: 0.8 } },
+      uniforms: { uPixelRatio: { value: pixelRatio }, uBrightness: { value: brightness }, uFov: { value: 0.8 } },
       depthWrite: false,
       transparent: true,
       blending: 2, // additif
     })
-    this.stars = new Points(geo, mat)
-    this.stars.frustumCulled = false
-    this.stars.renderOrder = -999
-    this.group.add(this.stars)
-    this.names = json.names.map(([index, name]) => ({
-      index,
-      name,
-      dir: new Vector3(pos[index * 3], pos[index * 3 + 1], pos[index * 3 + 2]),
-      mag: mag[index],
-    }))
+    const points = new Points(geo, mat)
+    points.frustumCulled = false
+    points.renderOrder = -999
+    this.group.add(points)
+    return points
   }
 
   /** Luminosité relative de la Voie lactée (1 = réglage de référence). */
@@ -136,10 +188,15 @@ export class Starfield {
     }
   }
 
-  update(fovRad: number, pixelRatio: number): void {
-    if (this.stars) {
-      this.stars.material.uniforms.uFov.value = fovRad
-      this.stars.material.uniforms.uPixelRatio.value = pixelRatio
+  update(fovRad: number, pixelRatio: number, dt: number): void {
+    for (const p of [this.stars, this.faint]) {
+      if (!p) continue
+      p.material.uniforms.uFov.value = fovRad
+      p.material.uniforms.uPixelRatio.value = pixelRatio
+    }
+    if (this.faint) {
+      const u = this.faint.material.uniforms.uBrightness
+      u.value = Math.min(1, u.value + dt / FAINT_FADE_S)
     }
   }
 }

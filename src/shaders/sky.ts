@@ -24,9 +24,13 @@ void main() {
   gl_PointSize = size;
   vSize = size;
   vec3 bb = blackbody(aTemp);
-  // éclat perçu plutôt que flux (l'œil compresse fortement les écarts) : les quelque 9 000 étoiles visibles à l'œil nu
-  // le sont toutes, les plus faibles (magnitude 6) en points discrets, les plus brillantes sans éblouir
-  vColor = bb / max(max(bb.r, bb.g), 0.2) * uBrightness * clamp(pow(flux, 0.5) * 0.85, 0.085, 1.5);
+  // éclat perçu plutôt que flux (l'œil, comme une photographie du ciel, compresse fortement les écarts) : écarts de
+  // magnitude divisés par deux jusqu'à la magnitude 4, par près de cinq au-delà. Les quelque 85 000 étoiles des deux
+  // catalogues forment ainsi un ciel étoilé dense, jusqu'aux plus faibles (magnitude 9) en fine poussière, et les plus
+  // brillantes dépassent le seuil du bloom : un léger halo, sans éblouir
+  float dm = aMag - 1.0;
+  float e = dm < 3.0 ? 0.5 * dm : 1.5 + 0.22 * (dm - 3.0);
+  vColor = bb / max(max(bb.r, bb.g), 0.2) * uBrightness * min(2.55 * pow(10.0, -0.4 * e), 4.0);
   vCore = clamp(flux, 0.0, 1.0);
   #include <logdepthbuf_vertex>
 }
