@@ -130,7 +130,7 @@
   "sky": {
    "frame": "galactic",
    "southUp": false,
-   "gain": 0.3,
+   "gain": 0.45,
    "warm": 0
   }
  },

@@ -24,7 +24,9 @@ void main() {
   gl_PointSize = size;
   vSize = size;
   vec3 bb = blackbody(aTemp);
-  vColor = bb / max(max(bb.r, bb.g), 0.2) * uBrightness * clamp(pow(flux, 0.7) * 0.75, 0.03, 1.5);
+  // éclat perçu plutôt que flux (l'œil compresse fortement les écarts) : les quelque 9 000 étoiles visibles à l'œil nu
+  // le sont toutes, les plus faibles (magnitude 6) en points discrets, les plus brillantes sans éblouir
+  vColor = bb / max(max(bb.r, bb.g), 0.2) * uBrightness * clamp(pow(flux, 0.5) * 0.85, 0.085, 1.5);
   vCore = clamp(flux, 0.0, 1.0);
   #include <logdepthbuf_vertex>
 }
@@ -73,10 +75,16 @@ export const MILKYWAY_FRAG = /* glsl */ `
 uniform sampler2D uMap;
 uniform float uBrightness;
 uniform float uWarm;
+/** renfort des étoiles ponctuelles du panorama, par rapport à sa lueur diffuse */
+uniform float uStarBoost;
 varying vec2 vUv;
 void main() {
   #include <logdepthbuf_fragment>
-  vec3 c = texture2D(uMap, vUv).rgb;
+  // lueur diffuse (niveau de mip plus flou : la bande, ses nuages sombres) et étoiles ponctuelles (ce qui en dépasse) :
+  // les étoiles sont renforcées sans que la lueur de la bande n'envahisse le ciel
+  vec3 c0 = texture2D(uMap, vUv).rgb;
+  vec3 glow = texture2D(uMap, vUv, 3.0).rgb;
+  vec3 c = min(glow, c0) + max(c0 - glow, 0.0) * uStarBoost;
   // correction optionnelle d'une dominante bleue (désaturation légère, teinte plus chaude)
   float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
   c = mix(c, mix(vec3(l), c, 0.7) * vec3(1.06, 1.0, 0.9), uWarm);

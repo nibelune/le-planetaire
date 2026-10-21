@@ -59,7 +59,7 @@ export class OrbitTrack {
     this.samples = new Float64Array(this.N * 3)
     this.params = new Float32Array(this.N)
     this.pos = new Float32Array(this.N * 3)
-    this.line = new FatLine({ color, width: opts.width ?? 1.3, opacity: opts.opacity ?? 0.6, mode: LINE_MODE.trail, trail: opts.trail ?? 1.4, trailLength: opts.trailLength ?? 0.15, minAlpha: 0.14 })
+    this.line = new FatLine({ color, width: opts.width ?? 1.3, opacity: opts.opacity ?? 0.6, mode: LINE_MODE.trail, trail: opts.trail ?? 1.4, trailLength: opts.trailLength ?? 0.15, minAlpha: 0.34 })
   }
 
   /** Recalcule les éléments si nécessaire ; retourne vrai si la géométrie a été reconstruite. */

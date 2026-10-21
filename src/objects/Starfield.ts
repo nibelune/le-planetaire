@@ -28,6 +28,12 @@ interface SkyMeta {
   warm: number
 }
 
+/**
+ * Renfort des étoiles ponctuelles du panorama par rapport à sa lueur diffuse (MILKYWAY_FRAG), sur la carte 8k
+ * seulement : sur la 2k (démarrage, qualité moyenne), les étoiles sont fondues par paquets et le renfort ferait du grain.
+ */
+const STAR_BOOST = 1.8
+
 /** Ancienne carte Solar System Scope (très sombre, retournée) si le manifeste ne précise rien. */
 const DEFAULT_SKY: SkyMeta = { frame: 'galactic', southUp: true, gain: 2.5, warm: 1 }
 
@@ -53,7 +59,7 @@ export class Starfield {
       const mat = new ShaderMaterial({
         vertexShader: MILKYWAY_VERT,
         fragmentShader: MILKYWAY_FRAG,
-        uniforms: { uMap: { value: map }, uBrightness: { value: this.sky.gain }, uWarm: { value: this.sky.warm } },
+        uniforms: { uMap: { value: map }, uBrightness: { value: this.sky.gain }, uWarm: { value: this.sky.warm }, uStarBoost: { value: 1 } },
         side: BackSide,
         depthWrite: false,
       })
@@ -74,7 +80,10 @@ export class Starfield {
       this.milkyway.matrix.copy(new Matrix4().makeBasis(ex, ey, ez))
       this.group.add(this.milkyway)
       store.onUpgrade((id, tex) => {
-        if (id === 'milkyway') mat.uniforms.uMap.value = tex
+        if (id !== 'milkyway') return
+        mat.uniforms.uMap.value = tex
+        // carte 8k : ses étoiles, une par pixel, peuvent être renforcées
+        mat.uniforms.uStarBoost.value = STAR_BOOST
       })
     }
   }

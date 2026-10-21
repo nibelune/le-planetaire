@@ -30,9 +30,10 @@ export class Constellations {
   labels: ConstellationLabel[] = []
 
   constructor() {
-    this.line = new FatLine({ color: '#8ea6d8', width: 1, opacity: 0, mode: LINE_MODE.plain })
+    // bleu clair peu saturé, comme sur une carte du ciel : se lit sur le ciel noir comme sur la bande de la Voie lactée
+    this.line = new FatLine({ color: '#b3c4ea', width: 1, opacity: 0, mode: LINE_MODE.plain })
     this.line.renderOrder = -998
-    this.halo = new FatLine({ color: '#9fb6ff', width: 6, opacity: 0, mode: LINE_MODE.plain, soft: true })
+    this.halo = new FatLine({ color: '#bccbff', width: 6, opacity: 0, mode: LINE_MODE.plain, soft: true })
     this.halo.geometry.dispose()
     this.halo.geometry = this.line.geometry
     this.halo.renderOrder = -999
@@ -81,9 +82,10 @@ export class Constellations {
     this.group.visible = this.loaded && weight > 0.003
     if (!this.group.visible) return
     this.group.position.copy(camPos)
-    this.line.uniforms.uOpacity.value = 0.04 * weight
+    // en retrait des orbites des planètes (passes/orbits.ts), qui doivent primer
+    this.line.uniforms.uOpacity.value = 0.11 * weight
     this.line.uniforms.uWidth.value = 1 * pixelRatio
-    this.halo.uniforms.uOpacity.value = 0.006 * weight
+    this.halo.uniforms.uOpacity.value = 0.013 * weight
     this.halo.uniforms.uWidth.value = 5 * pixelRatio
   }
 

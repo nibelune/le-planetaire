@@ -235,20 +235,30 @@ input {
   color: rgba(196, 210, 255, 0.62);
 }
 
-/* constellations : petites capitales très espacées, discrètes, comme sur une carte du ciel */
+/* étiquettes du ciel (constellations, étoiles) : assez claires pour se lire sur la bande lumineuse de la Voie lactée,
+   avec un halo serré (un halo large ferait des taches sombres sur le ciel étoilé) */
+.lbl.constellation,
+.lbl.star {
+  text-shadow:
+    0 0 1px rgba(0, 0, 0, 1),
+    0 0 3px rgba(0, 0, 0, 0.95),
+    0 0 6px rgba(0, 0, 0, 0.6);
+}
+
+/* constellations : petites capitales très espacées, comme sur une carte du ciel */
 .lbl.constellation {
   font-size: 9px;
   letter-spacing: 0.32em;
-  color: rgba(150, 172, 220, 0.28);
+  color: rgba(180, 198, 240, 0.72);
 }
 
 .lbl.star {
   font-family: var(--font-display);
   font-style: italic;
-  font-size: 10px;
+  font-size: 10.5px;
   letter-spacing: 0.06em;
   text-transform: none;
-  color: rgba(200, 210, 235, 0.38);
+  color: rgba(220, 227, 245, 0.85);
 }
 
 /* étiquette centrée sous un grand disque : sans pastille, et l'espacement ajouté après la

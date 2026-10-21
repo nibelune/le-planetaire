@@ -40,7 +40,7 @@ const CREDIT = {
 // Panorama de la Voie lactée : orientation et luminosité propres à chaque source (lues par Starfield).
 //   southUp : carte en coordonnées galactiques retournée (sud en haut, longitude vers la droite)
 //   gain    : luminosité de référence · warm : correction d'une dominante bleue
-const NASA_SKY = { frame: 'galactic', southUp: false, gain: 0.3, warm: 0 }
+const NASA_SKY = { frame: 'galactic', southUp: false, gain: 0.45, warm: 0 }
 const ESO_SKY = { frame: 'galactic', southUp: false, gain: 0.55, warm: 0 }
 const SSS_SKY = { frame: 'galactic', southUp: true, gain: 2.5, warm: 1 }
 

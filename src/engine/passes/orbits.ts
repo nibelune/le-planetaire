@@ -76,7 +76,9 @@ export class OrbitPass {
       const near = smoothstep(0.004, 0.04, n.camDist / orbitR)
       const hl = 1 + 0.8 * o.glow
       const kind = n.def.kind
-      const baseOp = kind === 'planet' ? 0.5 : kind === 'comet' ? 0.3 : kind === 'moon' ? (n.def.major ? 0.55 : 0.42) : kind === 'satellite' ? 0.4 : kind === 'dwarf' ? 0.32 : 0.22
+      // orbites des planètes au-dessus des figures des constellations (Constellations : 0,11), quelle que soit la
+      // richesse du ciel étoilé derrière
+      const baseOp = kind === 'planet' ? 0.6 : kind === 'comet' ? 0.3 : kind === 'moon' ? (n.def.major ? 0.55 : 0.42) : kind === 'satellite' ? 0.4 : kind === 'dwarf' ? 0.32 : 0.22
       const context = kind === 'moon' || kind === 'satellite' ? 1 : helioFade
       line.uniforms.uOpacity.value = Math.min(1, baseOp * hl) * parentFade * near * context * o.show
       line.uniforms.uWidth.value = (kind === 'planet' ? 1.5 : 1.2) * (1 + 0.5 * o.glow) * pixelRatio
