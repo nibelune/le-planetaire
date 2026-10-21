@@ -1,337 +1,375 @@
 <!doctype html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#05060a" />
-    <title>Le planétaire — Un atlas du système solaire</title>
-    <meta name="description" content="Atlas 3D interactif du système solaire : le Soleil, les planètes, plus de 460 satellites, planètes naines, comètes, sondes et satellites artificiels, aux positions réelles." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffd27a'/%3E%3Cellipse cx='32' cy='32' rx='28' ry='11' fill='none' stroke='%23d8b673' stroke-width='2' transform='rotate(-24 32 32)'/%3E%3C/svg%3E" />
-    <!--
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover user-scalable=no" />
+  <meta name="theme-color" content="#05060a" />
+  <title>Le planétaire — Un atlas du système solaire</title>
+  <meta name="description"
+    content="Atlas 3D interactif du système solaire : le Soleil, les planètes, plus de 460 satellites, planètes naines, comètes, sondes et satellites artificiels, aux positions réelles." />
+  <link rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='9' fill='%23ffd27a'/%3E%3Cellipse cx='32' cy='32' rx='28' ry='11' fill='none' stroke='%23d8b673' stroke-width='2' transform='rotate(-24 32 32)'/%3E%3C/svg%3E" />
+  <!--
       Écran de chargement rendu sans JavaScript : il s'affiche dès la première image, puis un petit script
       télécharge le code de l'application en mesurant les octets reçus. L'application prend ensuite le relais
       (progression des cartes de surface) et le fait disparaître au début du travelling d'ouverture.
     -->
-    <style>
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #020306;
+  <style>
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: #020306;
+    }
+
+    #boot {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      background: radial-gradient(ellipse at 50% 55%, #0d1220 0%, #05070d 55%, #020306 100%);
+      color: #f1ebdf;
+      font-family: 'Nunito Boot', 'Nunito Variable', Nunito, 'Avenir Next', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1), filter 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #boot.gone {
+      opacity: 0;
+      filter: blur(8px);
+      pointer-events: none;
+    }
+
+    /* le bloc prend la largeur des lettres du titre : barre et étape s'alignent exactement sur le logo */
+    #boot .b-center {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      width: max-content;
+      max-width: calc(100vw - 32px);
+    }
+
+    /* sous-titre, étape et messages suivent cette largeur sans pouvoir l'élargir (ils passent à la ligne) */
+    #boot .b-eyebrow,
+    #boot .b-meta,
+    #boot .b-hint,
+    #boot noscript p {
+      contain: inline-size;
+    }
+
+    #boot .b-eyebrow,
+    #boot .b-meta {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(241, 235, 223, 0.48);
+    }
+
+    /* titre sur une ligne, centré même s'il venait à déborder (« Le planétaire » : treize lettres espacées) */
+    #boot .b-title {
+      display: flex;
+      justify-content: center;
+      margin: 14px -0.32em 34px 0;
+      font-weight: 300;
+      font-size: clamp(22px, 5.2vw, 46px);
+      letter-spacing: 0.32em;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    #boot .b-title span {
+      display: inline-block;
+      opacity: 0;
+      transform: translateY(10px);
+      filter: blur(6px);
+      animation: b-rise 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes b-rise {
+      to {
+        opacity: 1;
+        transform: none;
+        filter: none;
       }
-      #boot {
-        position: fixed;
-        inset: 0;
-        z-index: 50;
-        display: grid;
-        place-items: center;
-        overflow: hidden;
-        background: radial-gradient(ellipse at 50% 55%, #0d1220 0%, #05070d 55%, #020306 100%);
-        color: #f1ebdf;
-        font-family: 'Nunito Boot', 'Nunito Variable', Nunito, 'Avenir Next', system-ui, sans-serif;
-        -webkit-font-smoothing: antialiased;
-        transition: opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1), filter 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #boot .b-bar {
+      height: 1px;
+      background: rgba(241, 235, 223, 0.1);
+      overflow: hidden;
+    }
+
+    #boot .b-fill {
+      height: 100%;
+      background: linear-gradient(90deg, transparent, #d8b673);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    #boot .b-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 11px;
+      letter-spacing: 0.18em;
+    }
+
+    #boot .b-stage {
+      text-align: left;
+    }
+
+    #boot .b-pct {
+      flex: none;
+      color: #d8b673;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #boot .b-hint {
+      margin: 30px 0 0;
+      font-style: italic;
+      font-size: 14px;
+      color: rgba(241, 235, 223, 0.48);
+    }
+
+    #boot .b-orbits {
+      position: absolute;
+      width: min(140vh, 140vw);
+      height: min(140vh, 140vw);
+      opacity: 0.5;
+      animation: b-spin 120s linear infinite;
+    }
+
+    #boot .b-orbits circle {
+      fill: none;
+      stroke: rgba(216, 182, 115, 0.12);
+      stroke-width: 0.6;
+      stroke-dasharray: 2 6;
+    }
+
+    @keyframes b-spin {
+      to {
+        transform: rotate(360deg);
       }
-      #boot.gone {
-        opacity: 0;
-        filter: blur(8px);
-        pointer-events: none;
-      }
-      /* le bloc prend la largeur des lettres du titre : barre et étape s'alignent exactement sur le logo */
-      #boot .b-center {
-        position: relative;
-        z-index: 1;
-        text-align: center;
-        width: max-content;
-        max-width: calc(100vw - 32px);
-      }
-      /* sous-titre, étape et messages suivent cette largeur sans pouvoir l'élargir (ils passent à la ligne) */
-      #boot .b-eyebrow,
-      #boot .b-meta,
-      #boot .b-hint,
-      #boot noscript p {
-        contain: inline-size;
-      }
-      #boot .b-eyebrow,
-      #boot .b-meta {
-        font-size: 10.5px;
-        font-weight: 600;
-        letter-spacing: 0.22em;
-        text-transform: uppercase;
-        color: rgba(241, 235, 223, 0.48);
-      }
-      /* titre sur une ligne, centré même s'il venait à déborder (« Le planétaire » : treize lettres espacées) */
-      #boot .b-title {
-        display: flex;
-        justify-content: center;
-        margin: 14px -0.32em 34px 0;
-        font-weight: 300;
-        font-size: clamp(22px, 5.2vw, 46px);
-        letter-spacing: 0.32em;
-        white-space: nowrap;
-        line-height: 1;
-      }
-      #boot .b-title span {
-        display: inline-block;
-        opacity: 0;
-        transform: translateY(10px);
-        filter: blur(6px);
-        animation: b-rise 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-      }
-      @keyframes b-rise {
-        to {
-          opacity: 1;
-          transform: none;
-          filter: none;
-        }
-      }
-      #boot .b-bar {
-        height: 1px;
-        background: rgba(241, 235, 223, 0.1);
-        overflow: hidden;
-      }
-      #boot .b-fill {
-        height: 100%;
-        background: linear-gradient(90deg, transparent, #d8b673);
-        transform: scaleX(0);
-        transform-origin: left;
-        transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-      }
-      #boot .b-meta {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 12px;
-        margin-top: 12px;
-        font-size: 11px;
-        letter-spacing: 0.18em;
-      }
-      #boot .b-stage {
-        text-align: left;
-      }
-      #boot .b-pct {
-        flex: none;
-        color: #d8b673;
-        font-variant-numeric: tabular-nums;
-      }
-      #boot .b-hint {
-        margin: 30px 0 0;
-        font-style: italic;
-        font-size: 14px;
-        color: rgba(241, 235, 223, 0.48);
-      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
       #boot .b-orbits {
-        position: absolute;
-        width: min(140vh, 140vw);
-        height: min(140vh, 140vw);
-        opacity: 0.5;
-        animation: b-spin 120s linear infinite;
+        animation: none;
       }
-      #boot .b-orbits circle {
-        fill: none;
-        stroke: rgba(216, 182, 115, 0.12);
-        stroke-width: 0.6;
-        stroke-dasharray: 2 6;
-      }
-      @keyframes b-spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #boot .b-orbits {
-          animation: none;
-        }
-      }
-      #boot noscript p {
-        margin-top: 24px;
-        font-size: 14px;
-        color: rgba(241, 235, 223, 0.72);
-      }
-    </style>
-  </head>
-  <body>
-    <div id="app"></div>
-    <div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Le planétaire">
-      <div class="b-center">
-        <div class="b-eyebrow" data-t="sub">Un atlas du système solaire</div>
-        <h1 class="b-title" data-title aria-label="Le planétaire">
-          <span style="animation-delay: 0.15s">L</span><span style="animation-delay: 0.21s">E</span><span style="animation-delay: 0.27s">&nbsp;</span><span style="animation-delay: 0.33s">P</span><span style="animation-delay: 0.39s">L</span><span style="animation-delay: 0.45s">A</span><span style="animation-delay: 0.51s">N</span><span style="animation-delay: 0.57s">É</span><span style="animation-delay: 0.63s">T</span><span style="animation-delay: 0.69s">A</span><span style="animation-delay: 0.75s">I</span><span style="animation-delay: 0.81s">R</span><span style="animation-delay: 0.87s">E</span>
-        </h1>
-        <div class="b-bar"><div class="b-fill"></div></div>
-        <div class="b-meta"><span class="b-stage">Chargement du moteur 3D</span><span class="b-pct">0 %</span></div>
-        <p class="b-hint" hidden></p>
-        <noscript><p>Le planétaire nécessite JavaScript et WebGL. · The Orrery requires JavaScript and WebGL.</p></noscript>
+    }
+
+    #boot noscript p {
+      margin-top: 24px;
+      font-size: 14px;
+      color: rgba(241, 235, 223, 0.72);
+    }
+  </style>
+</head>
+
+<body>
+  <div id="app"></div>
+  <div id="boot" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Le planétaire">
+    <div class="b-center">
+      <div class="b-eyebrow" data-t="sub">Un atlas du système solaire</div>
+      <h1 class="b-title" data-title aria-label="Le planétaire">
+        <span style="animation-delay: 0.15s">L</span><span style="animation-delay: 0.21s">E</span><span
+          style="animation-delay: 0.27s">&nbsp;</span><span style="animation-delay: 0.33s">P</span><span
+          style="animation-delay: 0.39s">L</span><span style="animation-delay: 0.45s">A</span><span
+          style="animation-delay: 0.51s">N</span><span style="animation-delay: 0.57s">É</span><span
+          style="animation-delay: 0.63s">T</span><span style="animation-delay: 0.69s">A</span><span
+          style="animation-delay: 0.75s">I</span><span style="animation-delay: 0.81s">R</span><span
+          style="animation-delay: 0.87s">E</span>
+      </h1>
+      <div class="b-bar">
+        <div class="b-fill"></div>
       </div>
-      <svg class="b-orbits" viewBox="0 0 800 800" aria-hidden="true">
-        <circle cx="400" cy="400" r="90" /><circle cx="400" cy="400" r="150" /><circle cx="400" cy="400" r="220" /><circle cx="400" cy="400" r="300" /><circle cx="400" cy="400" r="380" />
-      </svg>
+      <div class="b-meta"><span class="b-stage">Chargement du moteur 3D</span><span class="b-pct">0 %</span></div>
+      <p class="b-hint" hidden></p>
+      <noscript>
+        <p>Le planétaire nécessite JavaScript et WebGL. · The Orrery requires JavaScript and WebGL.</p>
+      </noscript>
     </div>
-    <script>
-      ;(() => {
-        const T = {
-          fr: {
-            title: 'Le planétaire',
-            sub: 'Un atlas du système solaire',
-            // étape en cours, sous la barre : ce qui se télécharge ou se fait réellement (voir src/engine/bootProgress.ts)
-            stages: {
-              code: 'Chargement du moteur 3D',
-              start: 'Démarrage du moteur 3D',
-              init: 'Création de la scène',
-              maps: 'Chargement des cartes des planètes',
-              milkyway: 'Chargement de la Voie lactée',
-              sun: 'Chargement de la surface du Soleil',
-              stars: 'Chargement du catalogue d’étoiles',
-              ready: 'Prêt',
-            },
-            webgl: 'Ce navigateur ne peut pas afficher la 3D (WebGL indisponible). Essayez un navigateur récent, avec l’accélération matérielle activée.',
-            net: 'L’atlas n’a pas pu être téléchargé. Vérifiez votre connexion, puis rechargez la page.',
+    <svg class="b-orbits" viewBox="0 0 800 800" aria-hidden="true">
+      <circle cx="400" cy="400" r="90" />
+      <circle cx="400" cy="400" r="150" />
+      <circle cx="400" cy="400" r="220" />
+      <circle cx="400" cy="400" r="300" />
+      <circle cx="400" cy="400" r="380" />
+    </svg>
+  </div>
+  <script>
+    ; (() => {
+      const T = {
+        fr: {
+          title: 'Le planétaire',
+          sub: 'Un atlas du système solaire',
+          // étape en cours, sous la barre : ce qui se télécharge ou se fait réellement (voir src/engine/bootProgress.ts)
+          stages: {
+            code: 'Chargement du moteur 3D',
+            start: 'Démarrage du moteur 3D',
+            init: 'Création de la scène',
+            maps: 'Chargement des cartes des planètes',
+            milkyway: 'Chargement de la Voie lactée',
+            sun: 'Chargement de la surface du Soleil',
+            stars: 'Chargement du catalogue d’étoiles',
+            ready: 'Prêt',
           },
-          en: {
-            title: 'The Orrery',
-            sub: 'An atlas of the Solar System',
-            stages: {
-              code: 'Loading the 3D engine',
-              start: 'Starting the 3D engine',
-              init: 'Building the scene',
-              maps: 'Loading the planet maps',
-              milkyway: 'Loading the Milky Way',
-              sun: 'Loading the surface of the Sun',
-              stars: 'Loading the star catalogue',
-              ready: 'Ready',
-            },
-            webgl: 'This browser cannot display 3D (WebGL unavailable). Try a recent browser with hardware acceleration enabled.',
-            net: 'The atlas could not be downloaded. Check your connection, then reload the page.',
+          webgl: 'Ce navigateur ne peut pas afficher la 3D (WebGL indisponible). Essayez un navigateur récent, avec l’accélération matérielle activée.',
+          net: 'L’atlas n’a pas pu être téléchargé. Vérifiez votre connexion, puis rechargez la page.',
+        },
+        en: {
+          title: 'The Orrery',
+          sub: 'An atlas of the Solar System',
+          stages: {
+            code: 'Loading the 3D engine',
+            start: 'Starting the 3D engine',
+            init: 'Building the scene',
+            maps: 'Loading the planet maps',
+            milkyway: 'Loading the Milky Way',
+            sun: 'Loading the surface of the Sun',
+            stars: 'Loading the star catalogue',
+            ready: 'Ready',
           },
-        }
-        // même règle que l'application (src/state/app.ts) : choix mémorisé, sinon langue du navigateur
-        let lang = 'fr'
-        try {
-          const saved = localStorage.getItem('planetaire.lang') ?? localStorage.getItem('solartrek.lang')
-          const nav = (navigator.language || '').toLowerCase()
-          lang = saved === 'fr' || saved === 'en' ? saved : nav ? (nav.startsWith('fr') ? 'fr' : 'en') : 'fr'
-        } catch {}
-        document.documentElement.lang = lang
-        const root = document.getElementById('boot')
-        for (const el of root.querySelectorAll('[data-t]')) el.textContent = T[lang][el.dataset.t]
-        // nom de l'application dans la langue choisie : titre de l'onglet, et titre animé lettre par lettre
-        document.title = `${T[lang].title} — ${T[lang].sub}`
-        const title = root.querySelector('[data-title]')
-        title.setAttribute('aria-label', T[lang].title)
-        root.setAttribute('aria-label', T[lang].title)
-        title.replaceChildren(
-          ...[...T[lang].title.toUpperCase()].map((c, i) => {
-            const span = document.createElement('span')
-            span.style.animationDelay = `${(0.15 + 0.06 * i).toFixed(2)}s`
-            span.textContent = c === ' ' ? '\u00a0' : c
-            return span
-          }),
-        )
-        const fill = root.querySelector('.b-fill')
-        const pct = root.querySelector('.b-pct')
+          webgl: 'This browser cannot display 3D (WebGL unavailable). Try a recent browser with hardware acceleration enabled.',
+          net: 'The atlas could not be downloaded. Check your connection, then reload the page.',
+        },
+      }
+      // même règle que l'application (src/state/app.ts) : choix mémorisé, sinon langue du navigateur
+      let lang = 'fr'
+      try {
+        const saved = localStorage.getItem('planetaire.lang') ?? localStorage.getItem('solartrek.lang')
+        const nav = (navigator.language || '').toLowerCase()
+        lang = saved === 'fr' || saved === 'en' ? saved : nav ? (nav.startsWith('fr') ? 'fr' : 'en') : 'fr'
+      } catch { }
+      document.documentElement.lang = lang
+      const root = document.getElementById('boot')
+      for (const el of root.querySelectorAll('[data-t]')) el.textContent = T[lang][el.dataset.t]
+      // nom de l'application dans la langue choisie : titre de l'onglet, et titre animé lettre par lettre
+      document.title = `${T[lang].title} — ${T[lang].sub}`
+      const title = root.querySelector('[data-title]')
+      title.setAttribute('aria-label', T[lang].title)
+      root.setAttribute('aria-label', T[lang].title)
+      title.replaceChildren(
+        ...[...T[lang].title.toUpperCase()].map((c, i) => {
+          const span = document.createElement('span')
+          span.style.animationDelay = `${(0.15 + 0.06 * i).toFixed(2)}s`
+          span.textContent = c === ' ' ? '\u00a0' : c
+          return span
+        }),
+      )
+      const fill = root.querySelector('.b-fill')
+      const pct = root.querySelector('.b-pct')
 
-        // progression : code de l'application, puis cartes et données (transmises par l'application, en octets reçus) ;
-        // en production, chaque phase pèse selon ses octets (manifeste injecté au build), sinon 30 % / 70 %
-        const manifest = window.__BOOT__
-        const codeBytes = manifest ? manifest.files.reduce((s, f) => s + f.size, 0) : 0
-        const CODE = manifest && manifest.assets > 0 ? codeBytes / (codeBytes + manifest.assets) : 0.3
-        let code = 0
-        let assets = 0
-        let attached = false
-        const render = () => {
-          const p = Math.min(1, CODE * code + (1 - CODE) * assets)
-          fill.style.transform = `scaleX(${p})`
-          pct.textContent = `${Math.round(p * 100)} %`
-          root.setAttribute('aria-valuenow', String(Math.round(p * 100)))
-        }
-        const stageEl = root.querySelector('.b-stage')
-        let failed = false
-        /** étape affichée sous la barre (clé de T[lang].stages) */
-        const stage = (key) => {
-          const text = T[lang].stages[key]
-          if (text && !failed) stageEl.textContent = text
-        }
-        stage('code')
-        window.__solarBoot = {
-          stage,
-          assets(p) {
-            attached = true
-            code = 1
-            assets = Math.max(assets, Math.min(1, p))
-            render()
-          },
-          done() {
-            root.classList.add('gone')
-            setTimeout(() => root.remove(), 1800)
-          },
-          /** échec du démarrage (WebGL indisponible, code non téléchargé) : message à la place de la progression */
-          fail(kind) {
-            attached = true
-            failed = true
-            root.querySelector('.b-bar').style.visibility = 'hidden'
-            root.querySelector('.b-meta').style.visibility = 'hidden'
-            const hint = root.querySelector('.b-hint')
-            hint.hidden = false
-            hint.textContent = T[lang][kind] || T[lang].net
-            hint.style.color = 'rgba(241, 235, 223, 0.78)'
-            hint.style.fontStyle = 'normal'
-          },
-        }
-
-        if (!manifest) {
-          // développement : les modules arrivent un à un, sans total connu d'avance ; chaque fichier reçu fait
-          // avancer la barre (approche asymptotique, jusqu'à la prise de relais par l'application)
-          let n = 0
-          try {
-            new PerformanceObserver((list) => {
-              if (attached) return
-              n += list.getEntries().length
-              code = 0.95 * (1 - Math.exp(-n / 60))
-              render()
-            }).observe({ type: 'resource', buffered: true })
-          } catch {}
-          return
-        }
-        // production : téléchargement parallèle des fichiers, octet par octet ; le navigateur les reprend ensuite
-        // depuis son cache lorsque le module d'entrée et ses dépendances sont chargés
-        const total = codeBytes || 1
-        let received = 0
-        const pull = async (f) => {
-          try {
-            const res = await fetch(f.url)
-            if (!res.ok || !res.body) return
-            const reader = res.body.getReader()
-            for (;;) {
-              const { done, value } = await reader.read()
-              if (done) break
-              received += value.length
-              code = Math.min(1, received / total)
-              render()
-            }
-          } catch {
-            // le chargement normal du module prendra le relais
-          }
-        }
-        Promise.all(manifest.files.map(pull)).then(() => {
+      // progression : code de l'application, puis cartes et données (transmises par l'application, en octets reçus) ;
+      // en production, chaque phase pèse selon ses octets (manifeste injecté au build), sinon 30 % / 70 %
+      const manifest = window.__BOOT__
+      const codeBytes = manifest ? manifest.files.reduce((s, f) => s + f.size, 0) : 0
+      const CODE = manifest && manifest.assets > 0 ? codeBytes / (codeBytes + manifest.assets) : 0.3
+      let code = 0
+      let assets = 0
+      let attached = false
+      const render = () => {
+        const p = Math.min(1, CODE * code + (1 - CODE) * assets)
+        fill.style.transform = `scaleX(${p})`
+        pct.textContent = `${Math.round(p * 100)} %`
+        root.setAttribute('aria-valuenow', String(Math.round(p * 100)))
+      }
+      const stageEl = root.querySelector('.b-stage')
+      let failed = false
+      /** étape affichée sous la barre (clé de T[lang].stages) */
+      const stage = (key) => {
+        const text = T[lang].stages[key]
+        if (text && !failed) stageEl.textContent = text
+      }
+      stage('code')
+      window.__solarBoot = {
+        stage,
+        assets(p) {
+          attached = true
           code = 1
+          assets = Math.max(assets, Math.min(1, p))
           render()
-          if (!attached) stage('start')
-          for (const f of manifest.files) {
-            if (!f.css) continue
-            const link = document.createElement('link')
-            link.rel = 'stylesheet'
-            link.href = f.url
-            document.head.append(link)
+        },
+        done() {
+          root.classList.add('gone')
+          setTimeout(() => root.remove(), 1800)
+        },
+        /** échec du démarrage (WebGL indisponible, code non téléchargé) : message à la place de la progression */
+        fail(kind) {
+          attached = true
+          failed = true
+          root.querySelector('.b-bar').style.visibility = 'hidden'
+          root.querySelector('.b-meta').style.visibility = 'hidden'
+          const hint = root.querySelector('.b-hint')
+          hint.hidden = false
+          hint.textContent = T[lang][kind] || T[lang].net
+          hint.style.color = 'rgba(241, 235, 223, 0.78)'
+          hint.style.fontStyle = 'normal'
+        },
+      }
+
+      if (!manifest) {
+        // développement : les modules arrivent un à un, sans total connu d'avance ; chaque fichier reçu fait
+        // avancer la barre (approche asymptotique, jusqu'à la prise de relais par l'application)
+        let n = 0
+        try {
+          new PerformanceObserver((list) => {
+            if (attached) return
+            n += list.getEntries().length
+            code = 0.95 * (1 - Math.exp(-n / 60))
+            render()
+          }).observe({ type: 'resource', buffered: true })
+        } catch { }
+        return
+      }
+      // production : téléchargement parallèle des fichiers, octet par octet ; le navigateur les reprend ensuite
+      // depuis son cache lorsque le module d'entrée et ses dépendances sont chargés
+      const total = codeBytes || 1
+      let received = 0
+      const pull = async (f) => {
+        try {
+          const res = await fetch(f.url)
+          if (!res.ok || !res.body) return
+          const reader = res.body.getReader()
+          for (; ;) {
+            const { done, value } = await reader.read()
+            if (done) break
+            received += value.length
+            code = Math.min(1, received / total)
+            render()
           }
-          const script = document.createElement('script')
-          script.type = 'module'
-          script.crossOrigin = ''
-          script.src = manifest.entry
-          script.onerror = () => window.__solarBoot.fail('net')
-          document.head.append(script)
-        })
-      })()
-    </script>
-    <script type="module" src="/src/main.ts"></script>
-  </body>
+        } catch {
+          // le chargement normal du module prendra le relais
+        }
+      }
+      Promise.all(manifest.files.map(pull)).then(() => {
+        code = 1
+        render()
+        if (!attached) stage('start')
+        for (const f of manifest.files) {
+          if (!f.css) continue
+          const link = document.createElement('link')
+          link.rel = 'stylesheet'
+          link.href = f.url
+          document.head.append(link)
+        }
+        const script = document.createElement('script')
+        script.type = 'module'
+        script.crossOrigin = ''
+        script.src = manifest.entry
+        script.onerror = () => window.__solarBoot.fail('net')
+        document.head.append(script)
+      })
+    })()
+  </script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+
 </html>
