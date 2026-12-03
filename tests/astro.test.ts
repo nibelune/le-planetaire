@@ -3,7 +3,7 @@ import { PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { AU_KM, GM_SUN_KM3_D2 } from '../src/astro/constants'
 import { orbitFromState, orbitPosition, solveKepler, type Orbit } from '../src/astro/kepler'
 import { planetHelio, relativePosition } from '../src/astro/ephemeris'
-import { jdFromDate } from '../src/astro/time'
+import { dateFromJd, jdFromDate } from '../src/astro/time'
 import { BODY_BY_ID, CATALOG } from '../src/data/catalog'
 import moons from '../src/data/generated/moons.json'
 import { ScaleModel } from '../src/engine/ScaleModel'
@@ -32,6 +32,18 @@ describe('Kepler', () => {
     const p = orbitPosition(o2, jd + 100, new Vector3())
     const pRef = orbitPosition(o, jd + 100, new Vector3())
     expect(p.distanceTo(pRef) / pRef.length()).toBeLessThan(1e-5)
+  })
+})
+
+describe('Jour julien', () => {
+  it('revient à la milliseconde près sur la date d’origine, de 1800 à 2199', () => {
+    expect(dateFromJd(jdFromDate(new Date('2015-07-14T11:49:00Z'))).toISOString()).toBe('2015-07-14T11:49:00.000Z')
+    // une minute ronde par jour, décalée d'un jour à l'autre
+    const start = Date.UTC(1800, 0, 1)
+    for (let day = 0; day < 400 * 365; day += 7) {
+      const ms = start + day * 86_400_000 + (day % 1440) * 60_000
+      expect(dateFromJd(jdFromDate(new Date(ms))).getTime()).toBe(ms)
+    }
   })
 })
 

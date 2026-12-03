@@ -30,7 +30,9 @@ interface Row {
 }
 
 const live = computed(() => {
+  // à recalculer quand la date change, et à l'arrivée des trajectoires ou des trajets (temps arrêté compris)
   void app.jd
+  void app.dataVersion
   const d = def.value
   const e = engineRef.value
   if (!d || !e) return null

@@ -1,7 +1,8 @@
 import { J2000 } from './constants'
 
 export const jdFromDate = (d: Date): number => d.getTime() / 86_400_000 + 2440587.5
-export const dateFromJd = (jd: number): Date => new Date((jd - 2440587.5) * 86_400_000)
+/** Arrondi à la milliseconde : `new Date` tronquerait, et une minute ronde reviendrait à XX:59.999. */
+export const dateFromJd = (jd: number): Date => new Date(Math.round((jd - 2440587.5) * 86_400_000))
 export const jdNow = (): number => jdFromDate(new Date())
 /** Jours depuis J2000 (UT), format attendu par astronomy-engine. */
 export const utDays = (jd: number): number => jd - J2000
@@ -27,9 +28,12 @@ export const SPEEDS: SpeedPreset[] = [
   { rate: 3652.5, key: 'decade' },
 ]
 
+/** Cran de vitesse au démarrage : 1 h / s. */
+export const DEFAULT_SPEED = 3
+
 export class SimClock {
   jd = jdNow()
-  speedIndex = 3
+  speedIndex = DEFAULT_SPEED
   direction: 1 | -1 = 1
   playing = true
   /** Bornes de validité raisonnables pour les éphémérides */

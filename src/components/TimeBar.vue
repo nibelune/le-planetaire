@@ -36,14 +36,18 @@ const timeText = computed(() => {
 })
 const rate = computed(() => tr.value.time.rates[SPEEDS[app.speedIndex].key])
 
+/** Horloge commandée par l'utilisateur : il reprend la main sur le temps suspendu par un lien direct. */
 function clock() {
-  return engineRef.value?.clock
+  const e = engineRef.value
+  e?.releaseTime()
+  return e?.clock
 }
 function togglePlay() {
   const c = clock()
   if (!c) return
   c.playing = !c.playing
-  app.playing = c.playing
+  // date comprise : l'adresse porte aussitôt l'instant arrêté
+  sync()
 }
 function faster() {
   const c = clock()
@@ -79,7 +83,7 @@ function now() {
   sync()
 }
 function sync() {
-  const c = clock()
+  const c = engineRef.value?.clock
   if (!c) return
   app.speedIndex = c.speedIndex
   app.direction = c.direction

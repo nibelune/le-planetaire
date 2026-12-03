@@ -7,7 +7,7 @@ import { AU_KM, J2000, KM_PER_UNIT } from '../astro/constants'
 import { SpacecraftTracks } from '../astro/spacecraft'
 import { setOfficialTracks } from '../astro/surface'
 import { fetchOk } from '../data/load'
-import { SimClock } from '../astro/time'
+import { jdNow, SimClock } from '../astro/time'
 import { BODY_BY_ID } from '../data/catalog'
 import type { Lang } from '../data/types'
 import { Belts } from '../objects/Belts'
@@ -44,6 +44,11 @@ export interface EngineEvents {
   onSwarm?: (fleets: { id: string; count: number }[], total: number) => void
   /** échec d'un chargement non bloquant (l'atlas reste utilisable) */
   onNotice?: (kind: NoticeKind) => void
+  /**
+   * données secondaires arrivées (trajectoires des sondes, trajets des rovers), positions déjà recalculées : ce que
+   * l'interface en tire est à refaire, même si la date ne bouge pas (temps arrêté)
+   */
+  onData?: () => void
 }
 
 /** Échecs de chargement signalés à l'interface. */
@@ -321,9 +326,19 @@ export class Engine {
     this.events.onSelect?.(id, flying)
   }
 
+  /**
+   * Vol vers un corps et ouverture de sa fiche. Une sonde attend ses trajectoires, chargées après le démarrage :
+   * sélectionnée aussitôt (sa fiche paraît à la fin du vol en cours, sinon tout de suite), le vol vers elle part à leur
+   * arrivée.
+   */
   focus(id: string, opts: { distance?: number; duration?: number } = {}): void {
     const n = this.universe?.node(id)
     if (!n) return
+    if (n.kind === 'spacecraft' && !this.universe.tracks) {
+      this.select(id, this.rig.flying)
+      this.pendingFocus = id
+      return
+    }
     // hors de la période couverte (sondes) : fiche seule, sans vol
     if (!n.valid) return this.select(id)
     this.rig.flyTo(n, this.universe.sunNode, this.scale, opts)
@@ -339,11 +354,15 @@ export class Engine {
     this.events.onTick?.(this.clock.jd)
   }
 
-  /** Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour). */
+  /**
+   * Voyage dans le temps et l'espace : nouvelle date, puis vol vers le corps (positions et activité à jour), le temps
+   * suspendu jusqu'à l'arrivée pour la trouver à cette date.
+   */
   travelTo(id: string, jd: number): void {
     if (!this.universe) return
     this.jumpTo(jd)
     this.focus(id)
+    this.holdTime()
   }
 
   overview(): void {
@@ -354,21 +373,39 @@ export class Engine {
 
   /**
    * Travelling d'ouverture : depuis la photosphère jusqu'à la vue d'ensemble, ou jusqu'au corps d'un lien direct, à
-   * sa date. Une sonde attend ses trajectoires, chargées après le démarrage : sélectionnée aussitôt, elle a sa fiche
-   * dès la fin du travelling, et le vol vers elle part à leur arrivée.
+   * sa date (sans date : au présent, l'horloge ayant tourné pendant le chargement). `hold` : lien direct, le temps
+   * reste suspendu jusqu'à l'arrivée (voir holdTime). Une sonde a sa fiche dès la fin du travelling, et le vol vers
+   * elle part à l'arrivée de ses trajectoires.
    */
-  intro(target?: string, jd?: number): void {
+  intro(target?: string, jd?: number, hold = false): void {
     const sun = this.universe.sunNode
-    if (jd !== undefined) this.jumpTo(jd)
+    this.jumpTo(jd ?? jdNow())
     this.rig.camera.position.set(-0.55, 0.12, 1).normalize().multiplyScalar(sun.baseRadius * 3.2)
     this.rig.flyTo(sun, sun, this.scale, { duration: 7.5, distance: this.rig.overviewDistance(this.scale) })
-    if (target && this.universe.node(target)?.kind === 'spacecraft' && !this.universe.tracks) {
-      this.select(target, true)
-      this.pendingFocus = target
-    } else if (target) this.focus(target)
+    if (target) this.focus(target)
+    if (hold) this.holdTime(jd === undefined)
     // panorama 8k chargé après l'ouverture (ne ralentit pas le chargement initial)
     if (this.quality === 'high') this.store.requestHi('milkyway')
   }
+
+  /**
+   * Vol vers une date donnée (lien direct, voyage dans le temps) : le temps reste suspendu pendant le vol en cours, et
+   * pendant l'attente des trajectoires d'une sonde, pour arriver à cette date quelle que soit la vitesse ; il reprend
+   * ensuite à la vitesse réglée. `present` : lien sans date, le temps reprend au présent.
+   */
+  holdTime(present = false): void {
+    this.timeHold = { present }
+  }
+
+  /** Fin de la suspension du temps : arrivée, ou commande du temps par l'utilisateur, qui la reprend à son compte. */
+  releaseTime(): void {
+    const hold = this.timeHold
+    if (!hold) return
+    this.timeHold = null
+    if (hold.present) this.jumpTo(jdNow())
+  }
+
+  private timeHold: { present: boolean } | null = null
 
   /**
    * Données secondaires (trajectoires des sondes, nuage des satellites) : chargées une fois le démarrage
@@ -400,6 +437,9 @@ export class Engine {
         if (this.disposed) return
         setOfficialTracks(json)
         this.roversLoaded = true
+        this.universe.computeEphemerides(this.clock.jd)
+        this.universe.computeDisplay(this.scale)
+        this.events.onData?.()
       })
       .catch((e) => this.notice('rovers', e))
   }
@@ -415,20 +455,29 @@ export class Engine {
 
   /** sonde d'un lien direct dont le vol attend les trajectoires */
   private pendingFocus: string | null = null
+  /** dernier chargement des trajectoires en échec (avis affiché) */
+  private tracksFailed = false
   private loadTracks(): void {
+    this.tracksFailed = false
     SpacecraftTracks.load(this.base)
       .then((t) => {
         if (this.disposed) return
         this.universe.tracks = t
+        // positions à jour : fiches (validité, distances, vitesse) et départ du vol attendu (hors de sa période, la
+        // sonde n'a que sa fiche)
+        this.universe.computeEphemerides(this.clock.jd)
+        this.universe.computeDisplay(this.scale)
+        this.events.onData?.()
         const id = this.pendingFocus
         if (!id) return
         this.pendingFocus = null
-        // positions à jour avant le départ (hors de sa période, la sonde n'a que sa fiche)
-        this.universe.computeEphemerides(this.clock.jd)
-        this.universe.computeDisplay(this.scale)
         this.focus(id)
       })
-      .catch((e) => this.notice('tracks', e))
+      .catch((e) => {
+        // plus de vol à attendre : le temps suspendu reprend (le vol partira si une nouvelle tentative aboutit)
+        this.tracksFailed = true
+        this.notice('tracks', e)
+      })
   }
 
   private loadSwarm(): void {
@@ -604,7 +653,10 @@ export class Engine {
 
   private frame(dt: number): void {
     this.time += dt
-    this.clock.advance(dt)
+    // temps suspendu (lien direct, voyage à une date) : il reprend à l'arrivée du vol, sans sonde qui attende encore
+    // ses trajectoires
+    if (this.timeHold && !this.rig.flying && (!this.pendingFocus || this.tracksFailed)) this.releaseTime()
+    if (!this.timeHold) this.clock.advance(dt)
     const jd = this.clock.jd
     const scaleChanged = this.scale.update(dt)
 

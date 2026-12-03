@@ -76,7 +76,10 @@ const title = computed(() =>
 
 // --------------------------------------------------------------------------- application de la date
 function apply(ms: number) {
-  const clock = engineRef.value?.clock
+  const e = engineRef.value
+  // une date choisie ici remplace celle d'un lien direct dont le temps était suspendu
+  e?.releaseTime()
+  const clock = e?.clock
   if (!clock) return
   clock.setDate(new Date(ms))
   app.jd = clock.jd

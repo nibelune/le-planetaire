@@ -13,7 +13,8 @@ import type { BootStage } from './engine/bootProgress'
 import { tr } from './i18n'
 import { app, engineRef } from './state/app'
 import { BODY_BY_ID } from './data/catalog'
-import { parseHash, writeHash } from './ui/deepLink'
+import { DEFAULT_SPEED, jdNow } from './astro/time'
+import { parseHash, writeHash, type DeepLink } from './ui/deepLink'
 import { layersFor } from './ui/layersFor'
 
 /**
@@ -93,6 +94,7 @@ function createEngine(): Engine {
         // un seul avis par type à la fois (plusieurs cartes manquantes : un message)
         if (!app.notices.some((n) => n.kind === kind)) app.notices.push({ id: ++noticeSeq, kind })
       },
+      onData: () => app.dataVersion++,
       onSwarm: (fleets, total) => {
         app.fleetList = fleets
         app.swarmCount = total
@@ -110,11 +112,13 @@ function enter() {
   // le titre du loader (index.html) achève son apparition ≈ 2,1 s après le début de la navigation
   const wait = Math.max(0, 2100 - performance.now())
   setTimeout(() => {
-    // lien direct (#mars@1979-03-05) : le travelling s'achève sur le corps, à la date donnée, sans message d'accueil
-    // qui masquerait sa fiche
+    // lien direct (#mars@1979-03-05~1d) : le travelling s'achève sur le corps, à la date donnée (le temps reste
+    // suspendu pendant le vol) puis à la vitesse donnée, sans message d'accueil qui masquerait sa fiche
     const link = parseHash()
     linkRead = true
-    engineRef.value?.intro(link.id ?? undefined, link.jd ?? undefined)
+    applyTime(link)
+    const hold = link.id !== null || link.jd !== null || link.speed !== null || link.paused
+    engineRef.value?.intro(link.id ?? undefined, link.jd ?? undefined, hold)
     syncHash(true)
     setTimeout(() => (app.introDone = true), 500)
     // message d'accueil (sauf « Ne plus afficher ») quand le travelling (7,5 s) a presque rejoint la vue d'ensemble
@@ -143,14 +147,22 @@ watch(
   },
 )
 /**
- * L'adresse suit le corps sélectionné et la date affichée : on peut la copier pour partager ce que l'on regarde.
- * Quand le temps défile, elle est réécrite au plus une fois par seconde (les navigateurs limitent ces réécritures),
- * et jamais avant que le lien d'arrivée ait été lu.
+ * L'adresse suit le corps sélectionné, la date affichée et l'écoulement du temps : on peut la copier pour partager ce
+ * que l'on regarde. Elle est réécrite au plus une fois par seconde (les navigateurs limitent ces réécritures, et
+ * Espace ou une flèche maintenus en demanderaient des dizaines), aussitôt seulement quand la sélection change, et
+ * jamais avant que le lien d'arrivée ait été lu.
  */
 const HASH_MS = 1000
 let linkRead = false
 let hashAt = -Infinity
 let hashTimer: ReturnType<typeof setTimeout> | undefined
+/**
+ * Dates que l'application a écrites dans l'adresse depuis que la page a perdu le focus (clic dans la barre
+ * d'adresse) ou depuis la dernière adresse modifiée. Une adresse retouchée qui porte l'une d'elles est partie de
+ * l'état affiché, que le temps a pu faire avancer pendant la saisie : seuls la vitesse, l'arrêt ou le corps ont changé.
+ */
+const writtenDates = new Set<number>()
+const WRITTEN_MAX = 3600
 function syncHash(now = false) {
   if (!linkRead) return
   clearTimeout(hashTimer)
@@ -160,25 +172,67 @@ function syncHash(now = false) {
     return
   }
   hashAt = performance.now()
-  writeHash(app.selectedId, app.jd)
+  // l'horloge plutôt que app.jd, rafraîchi seulement tous les dixièmes de seconde
+  const c = engineRef.value?.clock
+  const hash = writeHash(
+    c
+      ? { id: app.selectedId, jd: c.jd, speedIndex: c.speedIndex, direction: c.direction, playing: c.playing }
+      : { id: app.selectedId, jd: app.jd, speedIndex: app.speedIndex, direction: app.direction, playing: app.playing },
+  )
+  const jd = parseHash(hash).jd
+  if (jd === null || writtenDates.has(jd)) return
+  if (writtenDates.size >= WRITTEN_MAX) writtenDates.delete(writtenDates.values().next().value!)
+  writtenDates.add(jd)
 }
 watch(
   () => app.selectedId,
   () => syncHash(true),
 )
 watch(
-  () => app.jd,
+  () => [app.jd, app.speedIndex, app.direction, app.playing],
   () => syncHash(),
 )
 onBeforeUnmount(() => clearTimeout(hashTimer))
-// adresse modifiée à la main (#io, #io@2000-01-01) : nouvelle date, vol vers le corps ; ce qui manque ou reste
-// inconnu ne change pas, et l'adresse reprend l'état affiché
+// page quittée (barre d'adresse, autre fenêtre) : l'adresse porte l'état exact, point de départ d'une retouche
+function onBlur() {
+  writtenDates.clear()
+  syncHash(true)
+}
+onMounted(() => window.addEventListener('blur', onBlur))
+onBeforeUnmount(() => window.removeEventListener('blur', onBlur))
+
+/**
+ * Écoulement du temps d'un lien direct, appliqué entier à l'horloge et à l'interface : sans vitesse, 1 h/s en avant ;
+ * sans ~pause, le temps défile.
+ */
+function applyTime(link: DeepLink) {
+  const c = engineRef.value?.clock
+  if (!c) return
+  c.speedIndex = link.speed?.index ?? DEFAULT_SPEED
+  c.direction = link.speed?.direction ?? 1
+  c.playing = !link.paused
+  app.speedIndex = c.speedIndex
+  app.direction = c.direction
+  app.playing = c.playing
+  app.jd = c.jd
+}
+/**
+ * Adresse modifiée à la main, ou par l'historique (Précédent, Suivant) : appliquée comme à l'ouverture, l'onglet
+ * montre ce qu'en montrerait un nouveau. Sans date, le temps revient au présent ; sans vitesse, à 1 h/s ; sans ~pause,
+ * il défile ; le temps reste suspendu pendant le vol vers le corps. Ne changent rien un corps absent ou inconnu, et
+ * une date que l'application avait elle-même écrite (voir writtenDates) : l'instant affiché reste alors celui
+ * de l'horloge. L'adresse reprend ensuite l'état affiché.
+ */
 function onHashChange() {
   const e = engineRef.value
   if (!e || !app.introDone) return
-  const { id, jd } = parseHash()
-  if (jd !== null) e.jumpTo(jd)
-  if (id && id !== app.selectedId) e.focus(id)
+  const link = parseHash()
+  const own = link.jd !== null && writtenDates.has(link.jd)
+  writtenDates.clear()
+  applyTime(link)
+  if (!own) e.jumpTo(link.jd ?? jdNow())
+  if (link.id && link.id !== app.selectedId) e.focus(link.id)
+  if (!own) e.holdTime(link.jd === null)
   syncHash(true)
 }
 onMounted(() => window.addEventListener('hashchange', onHashChange))
@@ -276,13 +330,16 @@ function onKey(ev: KeyboardEvent) {
   const e = engineRef.value
   if (!e) return
   const k = ev.key
+  // Espace et R maintenus ne basculent qu'une fois (la répétition alternerait au hasard)
   if (k === ' ') {
-    timebar.value?.togglePlay()
+    if (!ev.repeat) timebar.value?.togglePlay()
     ev.preventDefault()
   } else if (k === 'ArrowRight') timebar.value?.faster()
   else if (k === 'ArrowLeft') timebar.value?.slower()
   else if (k === 'n' || k === 'N') timebar.value?.now()
-  else if (k === 'r' || k === 'R') timebar.value?.reverse()
+  else if (k === 'r' || k === 'R') {
+    if (!ev.repeat) timebar.value?.reverse()
+  }
   else if (/^[0-9]$/.test(k)) e.focus(PLANET_KEYS[+k])
   else if (k === 'f' || k === 'F') {
     // corps de la fiche ouverte, sinon corps centré par un simple clic

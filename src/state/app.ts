@@ -1,4 +1,5 @@
 import { reactive, shallowRef } from 'vue'
+import { DEFAULT_SPEED } from '../astro/time'
 import type { Lang } from '../data/types'
 import type { Engine, NoticeKind, Quality } from '../engine/Engine'
 import type { Layers } from '../engine/layers'
@@ -23,8 +24,10 @@ export const app = reactive({
   progress: 0,
   introDone: false,
   jd: 0,
+  /** incrémenté à l'arrivée des données secondaires (trajectoires, trajets des rovers) : les fiches se recalculent */
+  dataVersion: 0,
   playing: true,
-  speedIndex: 3,
+  speedIndex: DEFAULT_SPEED,
   direction: 1 as 1 | -1,
   selectedId: null as string | null,
   focusId: 'sun',
