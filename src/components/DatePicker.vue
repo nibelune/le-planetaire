@@ -139,9 +139,17 @@ function startEdit(which: 'h' | 'm', ev: FocusEvent) {
   draft.value = which === 'h' ? pad(current.value.getUTCHours()) : pad(current.value.getUTCMinutes())
   ;(ev.target as HTMLInputElement).select()
 }
+/** Heure du jour affiché ; hors bornes (flèches), Date.UTC reporte sur l'heure et le jour voisins (00:30 − 1 h : la veille, 23:30). */
 function setTime(h: number, m: number) {
   const c = current.value
-  apply(Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate(), ((h % 24) + 24) % 24, ((m % 60) + 60) % 60))
+  const month = c.getUTCFullYear() * 12 + c.getUTCMonth()
+  apply(Date.UTC(c.getUTCFullYear(), c.getUTCMonth(), c.getUTCDate(), h, m))
+  // le calendrier suit un passage au mois voisin
+  const n = current.value
+  if (n.getUTCFullYear() * 12 + n.getUTCMonth() !== month) {
+    viewYear.value = n.getUTCFullYear()
+    viewMonth.value = n.getUTCMonth()
+  }
 }
 function commit() {
   const which = editing.value

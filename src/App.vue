@@ -14,7 +14,7 @@ import { tr } from './i18n'
 import { app, engineRef } from './state/app'
 import { BODY_BY_ID } from './data/catalog'
 import { DEFAULT_SPEED, jdNow } from './astro/time'
-import { parseHash, writeHash, type DeepLink } from './ui/deepLink'
+import { isWrittenEntry, parseHash, writeHash, type DeepLink } from './ui/deepLink'
 import { layersFor } from './ui/layersFor'
 
 /**
@@ -116,8 +116,10 @@ function enter() {
     // suspendu pendant le vol) puis à la vitesse donnée, sans message d'accueil qui masquerait sa fiche
     const link = parseHash()
     linkRead = true
+    hashSeen = location.hash
     applyTime(link)
-    const hold = link.id !== null || link.jd !== null || link.speed !== null || link.paused
+    // un lien qui ne règle que la vitesse ou l'arrêt n'a ni corps ni date à atteindre : le temps défile
+    const hold = link.id !== null || link.jd !== null
     engineRef.value?.intro(link.id ?? undefined, link.jd ?? undefined, hold)
     syncHash(true)
     setTimeout(() => (app.introDone = true), 500)
@@ -158,13 +160,19 @@ let hashAt = -Infinity
 let hashTimer: ReturnType<typeof setTimeout> | undefined
 /**
  * Dates que l'application a écrites dans l'adresse depuis que la page a perdu le focus (clic dans la barre
- * d'adresse) ou depuis la dernière adresse modifiée. Une adresse retouchée qui porte l'une d'elles est partie de
- * l'état affiché, que le temps a pu faire avancer pendant la saisie : seuls la vitesse, l'arrêt ou le corps ont changé.
+ * d'adresse) ou depuis la dernière adresse modifiée, null pour une adresse sans date (instant proche du présent).
+ * Une adresse retouchée qui porte l'une d'elles, ou qui reste sans date comme l'application l'avait écrite, est
+ * partie de l'état affiché, que le temps a pu faire avancer pendant la saisie : seuls la vitesse, l'arrêt ou le corps
+ * ont changé.
  */
-const writtenDates = new Set<number>()
+const writtenDates = new Set<number | null>()
 const WRITTEN_MAX = 3600
+/** fragment que l'application a lu ou écrit en dernier */
+let hashSeen = ''
 function syncHash(now = false) {
   if (!linkRead) return
+  // adresse changée (saisie, historique) que onHashChange n'a pas encore lue : ne pas l'écraser, il la réécrira
+  if (location.hash !== hashSeen) return
   clearTimeout(hashTimer)
   const wait = now ? 0 : hashAt + HASH_MS - performance.now()
   if (wait > 0) {
@@ -179,8 +187,9 @@ function syncHash(now = false) {
       ? { id: app.selectedId, jd: c.jd, speedIndex: c.speedIndex, direction: c.direction, playing: c.playing }
       : { id: app.selectedId, jd: app.jd, speedIndex: app.speedIndex, direction: app.direction, playing: app.playing },
   )
+  hashSeen = hash
   const jd = parseHash(hash).jd
-  if (jd === null || writtenDates.has(jd)) return
+  if (writtenDates.has(jd)) return
   if (writtenDates.size >= WRITTEN_MAX) writtenDates.delete(writtenDates.values().next().value!)
   writtenDates.add(jd)
 }
@@ -219,20 +228,24 @@ function applyTime(link: DeepLink) {
 /**
  * Adresse modifiée à la main, ou par l'historique (Précédent, Suivant) : appliquée comme à l'ouverture, l'onglet
  * montre ce qu'en montrerait un nouveau. Sans date, le temps revient au présent ; sans vitesse, à 1 h/s ; sans ~pause,
- * il défile ; le temps reste suspendu pendant le vol vers le corps. Ne changent rien un corps absent ou inconnu, et
- * une date que l'application avait elle-même écrite (voir writtenDates) : l'instant affiché reste alors celui
- * de l'horloge. L'adresse reprend ensuite l'état affiché.
+ * il défile ; le temps reste suspendu pendant le vol vers le corps. Un corps absent ou inconnu ne change rien. Une
+ * retouche à la main qui garde la date que l'application avait écrite, ou son absence (voir writtenDates), part de
+ * l'instant affiché ; une entrée de l'historique, elle, est rendue telle qu'elle avait été écrite. L'adresse reprend
+ * ensuite l'état affiché.
  */
 function onHashChange() {
+  hashSeen = location.hash
   const e = engineRef.value
-  if (!e || !app.introDone) return
+  // pendant le travelling d'ouverture : ignorée, l'adresse reprend l'état affiché
+  if (!e || !app.introDone) return syncHash(true)
   const link = parseHash()
-  const own = link.jd !== null && writtenDates.has(link.jd)
+  const own = !isWrittenEntry() && writtenDates.has(link.jd)
   writtenDates.clear()
   applyTime(link)
   if (!own) e.jumpTo(link.jd ?? jdNow())
-  if (link.id && link.id !== app.selectedId) e.focus(link.id)
-  if (!own) e.holdTime(link.jd === null)
+  const target = link.id && link.id !== app.selectedId ? link.id : null
+  if (target) e.focus(target)
+  if (!own) e.holdTime(target, link.jd === null)
   syncHash(true)
 }
 onMounted(() => window.addEventListener('hashchange', onHashChange))

@@ -549,3 +549,24 @@ describe('Markdown des fiches', () => {
     expect(markdown('3 * 4 = 12 et snake_case')).toBe('<p>3 * 4 = 12 et snake_case</p>')
   })
 })
+
+describe('Mise en forme', () => {
+  it('donne un temps-lumière sans « 60 s » ni « 60 min »', async () => {
+    const { lightTime } = await import('../src/ui/format')
+    const c = 299792.458
+    expect(lightTime('fr', 499 * c)).toBe('8 min 19 s')
+    expect(lightTime('fr', 119.7 * c)).toBe('2 min 0 s')
+    expect(lightTime('fr', 59.97 * c)).toBe('1 min 0 s')
+    expect(lightTime('fr', 7199 * c)).toBe('2 h 0 min')
+    expect(lightTime('en', 3599.8 * c)).toBe('1 h 0 min')
+    expect(lightTime('fr', 1.28 * c)).toBe('1,3 s')
+  })
+
+  it('écrit les unités dans la langue choisie', async () => {
+    const { distanceKm, duration } = await import('../src/ui/format')
+    expect(distanceKm('fr', 1.496e8)).toBe('1 UA')
+    expect(distanceKm('en', 5e6)).toBe('5 million km')
+    expect(duration('fr', -243 * 24)).toBe('243 jours (rétrograde)')
+    expect(duration('en', 30 * 365.25 * 24)).toBe('30 years')
+  })
+})

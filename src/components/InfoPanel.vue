@@ -103,7 +103,7 @@ const rows = computed<Row[]>(() => {
       v: triaxial
         ? `${[r![0], r![2], r![1]].map(fmt).join(' × ')} km`
         : oblate
-          ? `${fmt(r![0])} km · ${L === 'fr' ? 'polaire' : 'polar'} ${fmt(r![1])} km`
+          ? `${fmt(r![0])} km · ${t.polar} ${fmt(r![1])} km`
           : `${fmt(d.radiusKm)} km${d.radiusEstimated ? ` (${t.estimated})` : ''}`,
     })
   }
@@ -112,7 +112,7 @@ const rows = computed<Row[]>(() => {
   if (i.gravity && i.gravity > 0.005) out.push({ k: t.gravity, v: `${sig(L, i.gravity, 3)} m/s²` })
   if (i.escapeKmS && i.escapeKmS > 0.005) out.push({ k: t.escape, v: `${sig(L, i.escapeKmS, 3)} km/s` })
   if (i.rotationH) out.push({ k: t.rotation, v: duration(L, i.rotationH) })
-  else if (d.rotation.type === 'synchronous' && i.orbitalPeriodD) out.push({ k: t.rotation, v: `${periodDays(L, i.orbitalPeriodD)} · ${L === 'fr' ? 'synchrone' : 'synchronous'}` })
+  else if (d.rotation.type === 'synchronous' && i.orbitalPeriodD) out.push({ k: t.rotation, v: `${periodDays(L, i.orbitalPeriodD)} · ${t.synchronous}` })
   if (i.axialTiltDeg !== undefined) out.push({ k: t.tilt, v: `${num(L, i.axialTiltDeg, 2)}°` })
   if (i.orbitalPeriodD) out.push({ k: t.period, v: periodDays(L, i.orbitalPeriodD) })
   if (d.kind === 'satellite' && i.semiMajorKm) {
@@ -273,8 +273,8 @@ function focus() {
 function close() {
   app.ui.infoOpen = false
 }
-/** Nom de l'astre parent dans « Revenir à … » (« la Terre » en français). */
-const parentName = computed(() => (parent.value?.id === 'earth' && app.lang === 'fr' ? 'la Terre' : (parent.value?.name[app.lang] ?? '')))
+/** Nom de l'astre parent dans « Revenir à … » (« Revenir à la Terre »). */
+const parentName = computed(() => (parent.value?.id === 'earth' ? tr.value.theEarth : (parent.value?.name[app.lang] ?? '')))
 function goParent() {
   if (parent.value) engineRef.value?.focus(parent.value.id)
 }

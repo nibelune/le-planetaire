@@ -87,6 +87,7 @@ export class Universe {
     const order: BodyDef[] = []
     const placed = new Set<string>()
     while (pending.length) {
+      const before = pending.length
       for (let i = pending.length - 1; i >= 0; i--) {
         const d = pending[i]
         if (!d.parent || placed.has(d.parent)) {
@@ -94,6 +95,12 @@ export class Universe {
           placed.add(d.id)
           pending.splice(i, 1)
         }
+      }
+      // aucun corps placé à ce passage : parents introuvables (le catalogue écarte déjà les orphelins), ou cycle. Ces
+      // corps sont laissés de côté plutôt que de figer la page.
+      if (pending.length === before) {
+        console.warn('Le planétaire : corps sans parent placé, écartés :', pending.map((d) => d.id).join(', '))
+        break
       }
     }
     for (const def of order) {

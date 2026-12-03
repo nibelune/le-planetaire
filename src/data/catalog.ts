@@ -393,8 +393,22 @@ function buildCatalog(): BodyDef[] {
     })
   }
 
-  // Couleur des satellites héritée du parent, liens parent → enfants
+  // Corps dont le parent manque (données générées incomplètes : une naine absente de smallbodies.json garde ses
+  // lunes) : écartés avec un avertissement, leurs propres satellites aussi
   const byId = new Map(defs.map((d) => [d.id, d]))
+  for (let removed = true; removed; ) {
+    removed = false
+    for (let i = defs.length - 1; i >= 0; i--) {
+      const d = defs[i]
+      if (!d.parent || byId.has(d.parent)) continue
+      console.warn(`Le planétaire : « ${d.id} » écarté, son parent « ${d.parent} » manque au catalogue`)
+      byId.delete(d.id)
+      defs.splice(i, 1)
+      removed = true
+    }
+  }
+
+  // Couleur des satellites héritée du parent, liens parent → enfants
   for (const d of defs) {
     if (d.kind === 'moon' && d.parent) {
       const p = byId.get(d.parent)

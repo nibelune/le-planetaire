@@ -137,15 +137,30 @@ export function formatHash(s: LinkState, now = jdNow()): string {
   return s.id || rest ? `#${s.id ?? ''}${rest}` : ''
 }
 
+/** État d'une entrée de l'historique écrite par l'application : le fragment qu'elle y a mis. */
+interface LinkHistoryState {
+  linkHash?: string
+}
+
 /**
- * L'adresse suit l'état affiché, sans ajouter d'entrée à l'historique. Rend le fragment qu'elle porte ensuite : au-delà
- * de leur limite de réécritures, Safari et Firefox lèvent une exception, et l'adresse reste alors telle quelle.
+ * Entrée de l'historique retrouvée telle que l'application l'avait écrite (Précédent, Suivant), et non tapée à la
+ * main : une adresse saisie crée une entrée sans état.
+ */
+export function isWrittenEntry(): boolean {
+  return (history.state as LinkHistoryState | null)?.linkHash === location.hash
+}
+
+/**
+ * L'adresse suit l'état affiché, sans ajouter d'entrée à l'historique ; l'entrée garde le fragment écrit (voir
+ * isWrittenEntry). Rend le fragment qu'elle porte ensuite : au-delà de leur limite de réécritures, Safari et Firefox
+ * lèvent une exception, et l'adresse reste alors telle quelle.
  */
 export function writeHash(s: LinkState): string {
   const hash = formatHash(s)
-  if (location.hash !== hash) {
+  const state = history.state as LinkHistoryState | null
+  if (location.hash !== hash || state?.linkHash !== hash) {
     try {
-      history.replaceState(history.state, '', hash || location.pathname + location.search)
+      history.replaceState({ ...(typeof state === 'object' ? state : null), linkHash: hash }, '', hash || location.pathname + location.search)
     } catch {
       /* limite de réécritures atteinte : la prochaine écriture rattrapera l'état */
     }

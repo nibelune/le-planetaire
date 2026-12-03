@@ -31,6 +31,8 @@ export class SpacecraftView {
   readonly localPath: FatLine
   private builtVersion = -1
   private localKey = ''
+  /** le dernier calcul (clé localKey) a produit un tracé */
+  private localOk = false
   localPlanet: string | null = null
   /** mise en évidence de la trajectoire (survol, sélection, focus), animée de 0 à 1 */
   glow = 0
@@ -152,16 +154,23 @@ export class SpacecraftView {
   /** Trajectoire locale autour d'une planète (orbites de Juno, Cassini, Galileo…). */
   updateLocal(tracks: SpacecraftTracks, scale: ScaleModel, planet: string | null, jd: number): void {
     this.localPlanet = planet
-    this.localPath.visible = !!planet
-    if (!planet) return
-    const key = `${planet}:${Math.floor(jd / 4)}:${scale.version}`
-    if (key === this.localKey) return
-    this.localKey = key
-    const b = tracks.boundSamples(this.id, planet, jd - 160, jd + 40)
-    if (!b) {
+    if (!planet) {
       this.localPath.visible = false
       return
     }
+    // tracé recalculé tous les 4 jours ; sans échantillons autour de la planète, l'ancien tracé reste masqué
+    const key = `${planet}:${Math.floor(jd / 4)}:${scale.version}`
+    if (key !== this.localKey) {
+      this.localKey = key
+      this.localOk = this.buildLocal(tracks, scale, planet, jd)
+    }
+    this.localPath.visible = this.localOk
+  }
+
+  /** Échantillons de la sonde autour de `planet` sur [jd − 160, jd + 40] ; false s'il n'y en a pas. */
+  private buildLocal(tracks: SpacecraftTracks, scale: ScaleModel, planet: string, jd: number): boolean {
+    const b = tracks.boundSamples(this.id, planet, jd - 160, jd + 40)
+    if (!b) return false
     const n = b.jd.length
     const pos = new Float32Array(n * 3)
     const par = new Float32Array(n)
@@ -174,6 +183,7 @@ export class SpacecraftView {
       par[i] = b.jd[i] - J2000
     }
     this.localPath.setPoints(pos, par, false, n)
+    return true
   }
 
   setHead(jd: number): void {

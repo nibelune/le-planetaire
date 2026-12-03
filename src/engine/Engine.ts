@@ -208,6 +208,14 @@ export class Engine {
     this.composer.dispose()
     this.setupComposer()
     this.resize()
+    // ceintures : deux fois moins de particules en qualité moyenne
+    for (const b of this.belts.all) {
+      this.scene.remove(b)
+      b.geometry.dispose()
+      b.material.dispose()
+    }
+    this.belts = new Belts(q)
+    for (const b of this.belts.all) this.scene.add(b)
   }
 
   private resize(): void {
@@ -362,7 +370,7 @@ export class Engine {
     if (!this.universe) return
     this.jumpTo(jd)
     this.focus(id)
-    this.holdTime()
+    this.holdTime(id)
   }
 
   overview(): void {
@@ -383,18 +391,23 @@ export class Engine {
     this.rig.camera.position.set(-0.55, 0.12, 1).normalize().multiplyScalar(sun.baseRadius * 3.2)
     this.rig.flyTo(sun, sun, this.scale, { duration: 7.5, distance: this.rig.overviewDistance(this.scale) })
     if (target) this.focus(target)
-    if (hold) this.holdTime(jd === undefined)
+    // vol attendu : vers le corps, ou le travelling lui-même (corps hors de sa période, sonde dont le vol attend ses
+    // trajectoires, vue d'ensemble)
+    if (hold) this.timeHold = { flight: this.rig.focus.id, pending: this.pendingFocus, present: jd === undefined }
     // panorama 8k chargé après l'ouverture (ne ralentit pas le chargement initial)
     if (this.quality === 'high') this.store.requestHi('milkyway')
   }
 
   /**
-   * Vol vers une date donnée (lien direct, voyage dans le temps) : le temps reste suspendu pendant le vol en cours, et
-   * pendant l'attente des trajectoires d'une sonde, pour arriver à cette date quelle que soit la vitesse ; il reprend
-   * ensuite à la vitesse réglée. `present` : lien sans date, le temps reprend au présent.
+   * Vol vers une date donnée (lien direct, voyage dans le temps) : le temps reste suspendu pendant le vol vers
+   * `target` qui vient de partir, ou pendant l'attente des trajectoires de cette sonde, pour arriver à cette date
+   * quelle que soit la vitesse ; il reprend ensuite à la vitesse réglée. Un autre vol lancé entre-temps (clic,
+   * recherche, touches) y met fin : l'utilisateur a repris la main. `present` : lien sans date, le temps reprend au
+   * présent.
    */
-  holdTime(present = false): void {
-    this.timeHold = { present }
+  holdTime(target: string | null, present = false): void {
+    const to = this.rig?.flying ? this.rig.focus.id : null
+    this.timeHold = { flight: to !== null && to === target ? to : null, pending: target !== null && this.pendingFocus === target ? target : null, present }
   }
 
   /** Fin de la suspension du temps : arrivée, ou commande du temps par l'utilisateur, qui la reprend à son compte. */
@@ -405,7 +418,15 @@ export class Engine {
     if (hold.present) this.jumpTo(jdNow())
   }
 
-  private timeHold: { present: boolean } | null = null
+  /** suspension du temps : vol attendu (corps visé), sonde dont le vol attend les trajectoires */
+  private timeHold: { flight: string | null; pending: string | null; present: boolean } | null = null
+
+  /** La suspension tient tant que le vol attendu est en cours, ou que la sonde attendue attend ou rejoint son vol. */
+  private holdKept(h: { flight: string | null; pending: string | null }): boolean {
+    const to = this.rig.flying ? this.rig.focus.id : null
+    if (h.pending !== null && (this.pendingFocus === h.pending || to === h.pending)) return true
+    return to !== null && to === h.flight
+  }
 
   /**
    * Données secondaires (trajectoires des sondes, nuage des satellites) : chargées une fois le démarrage
@@ -453,12 +474,9 @@ export class Engine {
     this.starfield.loadStars(this.base, this.renderer.getPixelRatio(), (url) => this.boot.fetch(url, 2.6e5, 'stars')).catch((e) => this.notice('stars', e))
   }
 
-  /** sonde d'un lien direct dont le vol attend les trajectoires */
+  /** sonde visée avant l'arrivée des trajectoires : le vol vers elle part à leur arrivée */
   private pendingFocus: string | null = null
-  /** dernier chargement des trajectoires en échec (avis affiché) */
-  private tracksFailed = false
   private loadTracks(): void {
-    this.tracksFailed = false
     SpacecraftTracks.load(this.base)
       .then((t) => {
         if (this.disposed) return
@@ -474,8 +492,9 @@ export class Engine {
         this.focus(id)
       })
       .catch((e) => {
-        // plus de vol à attendre : le temps suspendu reprend (le vol partira si une nouvelle tentative aboutit)
-        this.tracksFailed = true
+        // plus de vol à attendre : le temps suspendu reprend, et une nouvelle tentative qui aboutirait bien plus tard
+        // ne fera pas partir la caméra à l'improviste (la fiche reste ouverte)
+        this.pendingFocus = null
         this.notice('tracks', e)
       })
   }
@@ -653,9 +672,9 @@ export class Engine {
 
   private frame(dt: number): void {
     this.time += dt
-    // temps suspendu (lien direct, voyage à une date) : il reprend à l'arrivée du vol, sans sonde qui attende encore
-    // ses trajectoires
-    if (this.timeHold && !this.rig.flying && (!this.pendingFocus || this.tracksFailed)) this.releaseTime()
+    // temps suspendu (lien direct, voyage à une date) : il reprend à l'arrivée du vol attendu, ou quand un autre vol
+    // l'a remplacé
+    if (this.timeHold && !this.holdKept(this.timeHold)) this.releaseTime()
     if (!this.timeHold) this.clock.advance(dt)
     const jd = this.clock.jd
     const scaleChanged = this.scale.update(dt)

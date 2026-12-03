@@ -24,9 +24,9 @@ Régénération des données (réseau requis, déjà présentes dans le dépôt)
 ## Conventions
 
 - Tout est en français : commentaires, JSDoc, messages d'erreur internes, README. Commits : titre court en français, sans préfixe de type, suivi d'un paragraphe qui explique le changement du point de vue de l'utilisateur.
-- L'interface est bilingue FR/EN. Toute chaîne visible se met dans les deux dictionnaires de `src/i18n/index.ts` (`tr` est un `computed`). Les noms des corps sont des `Localized` ; les textes des fiches vivent dans `src/data/descriptions.ts`, en Markdown restreint rendu par `src/ui/markdown.ts`.
+- L'interface est bilingue FR/EN. Toute chaîne visible se met dans les deux dictionnaires de `src/i18n/dicts.ts`, sans dépendance à l'état (les modules purs comme `src/ui/format.ts` les lisent par `DICTS[lang]`) ; les composants lisent `tr`, un `computed` de `src/i18n/index.ts`. Les noms des corps sont des `Localized` ; les textes des fiches vivent dans `src/data/descriptions.ts`, en Markdown restreint rendu par `src/ui/markdown.ts`.
 - Unités : km, jours, radians (`src/astro/constants.ts`) ; dates en jour julien (TT). Une unité de scène (u) vaut 10⁶ km en échelle réelle.
-- Un raccourci clavier se déclare à trois endroits : `onKey` dans `src/App.vue`, `helpRows` (FR et EN) dans `src/i18n/index.ts` et le tableau du README.
+- Un raccourci clavier se déclare à trois endroits : `onKey` dans `src/App.vue`, `helpRows` (FR et EN) dans `src/i18n/dicts.ts` et le tableau du README.
 - Le README sert de documentation fonctionnelle : il se met à jour avec les fonctionnalités.
 
 ## Architecture

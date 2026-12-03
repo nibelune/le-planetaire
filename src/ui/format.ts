@@ -1,5 +1,6 @@
 import { AU_KM } from '../astro/constants'
 import type { Lang } from '../data/types'
+import { DICTS } from '../i18n/dicts'
 
 const SUP: Record<string, string> = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }
 const sup = (s: string) => s.replace(/[-0-9]/g, (c) => SUP[c])
@@ -27,19 +28,21 @@ export function sci(lang: Lang, v: number, unit = ''): string {
 }
 
 export function distanceKm(lang: Lang, km: number): string {
-  if (km >= 0.1 * AU_KM) return `${sig(lang, km / AU_KM, 4)} ${lang === 'fr' ? 'UA' : 'AU'}`
-  if (km >= 1e6) return `${sig(lang, km / 1e6, 4)} ${lang === 'fr' ? 'millions de km' : 'million km'}`
+  const u = DICTS[lang].units
+  if (km >= 0.1 * AU_KM) return `${sig(lang, km / AU_KM, 4)} ${u.au}`
+  if (km >= 1e6) return `${sig(lang, km / 1e6, 4)} ${u.millionKm}`
   return `${num(lang, km, km < 100 ? 1 : 0)} km`
 }
 
 export function duration(lang: Lang, hours: number): string {
+  const { units: u, data } = DICTS[lang]
   const a = Math.abs(hours)
-  const neg = hours < 0 ? (lang === 'fr' ? ' (rétrograde)' : ' (retrograde)') : ''
+  const neg = hours < 0 ? ` (${data.retrograde})` : ''
   if (a < 2) return `${sig(lang, a * 60, 3)} min${neg}`
   if (a < 48) return `${sig(lang, a, 4)} h${neg}`
   const d = a / 24
-  if (d < 1000) return `${sig(lang, d, 4)} ${lang === 'fr' ? 'jours' : 'days'}${neg}`
-  return `${sig(lang, d / 365.25, 4)} ${lang === 'fr' ? 'ans' : 'years'}${neg}`
+  if (d < 1000) return `${sig(lang, d, 4)} ${u.days}${neg}`
+  return `${sig(lang, d / 365.25, 4)} ${u.years}${neg}`
 }
 
 export function periodDays(lang: Lang, days: number): string {
@@ -50,12 +53,14 @@ export function temperature(lang: Lang, k: number): string {
   return `${num(lang, k, 0)} K · ${num(lang, k - 273.15, 0)} °C`
 }
 
+/** Temps-lumière : « 8 min 20 s », « 1 h 20 min ». Le total est arrondi avant d'être découpé (jamais « 1 min 60 s »). */
 export function lightTime(lang: Lang, km: number): string {
   const s = km / 299792.458
-  if (s < 60) return `${num(lang, s, 1)} s`
-  if (s < 3600) return `${num(lang, Math.floor(s / 60), 0)} min ${num(lang, Math.round(s % 60), 0)} s`
-  const h = Math.floor(s / 3600)
-  return `${h} h ${Math.round((s % 3600) / 60)} min`
+  if (Math.round(s * 10) < 600) return `${num(lang, s, 1)} s`
+  const sec = Math.round(s)
+  if (sec < 3600) return `${num(lang, Math.floor(sec / 60), 0)} min ${num(lang, sec % 60, 0)} s`
+  const min = Math.round(s / 60)
+  return `${num(lang, Math.floor(min / 60), 0)} h ${num(lang, min % 60, 0)} min`
 }
 
 export function formatDate(lang: Lang, d: Date, withTime = true): string {
